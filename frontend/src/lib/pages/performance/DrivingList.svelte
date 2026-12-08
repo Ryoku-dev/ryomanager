@@ -1,8 +1,9 @@
 <script lang="ts">
+  import ProcessIcon from "../../components/ProcessIcon.svelte";
   import type { DrivingMetric } from "./format";
 
   let {
-    title = "Driving it",
+    title = "Top process groups",
     metrics = [],
     emptyReason = "No process-level attribution is available.",
     onOpenProcess,
@@ -16,11 +17,10 @@
   let peak = $derived(Math.max(1, ...metrics.map((entry) => entry.value)));
 </script>
 
-<section class="perf-drivers" aria-label={title}>
+<section class="l-cut perf-drivers" aria-label={title}>
   <header>
     <div>
       <span>{title}</span>
-      <small>Top process groups</small>
     </div>
     <b>{metrics.length}</b>
   </header>
@@ -29,11 +29,12 @@
       {#each metrics as entry, index (entry.group.key)}
         <button type="button" class="perf-driver-row" onclick={() => onOpenProcess(entry.group.key)}>
           <span class="driver-rank">{String(index + 1).padStart(2, "0")}</span>
+          <ProcessIcon iconKey={entry.group.iconKey} name={entry.group.name} kind={entry.group.key === "kernel" ? "kernel" : entry.group.unit ? "unit" : "app"} />
           <span class="perf-driver-name">
             <b>{entry.group.name}</b>
             <small>{entry.group.subtitle}</small>
           </span>
-          <i aria-hidden="true" style={`--leader:${Math.max(2, (entry.value / peak) * 100)}%`}></i>
+          <i aria-hidden="true" style={`--leader:${Math.max(0, Math.min(100, (entry.value / peak) * 100))}%`}></i>
           <strong>{entry.label}</strong>
         </button>
       {/each}

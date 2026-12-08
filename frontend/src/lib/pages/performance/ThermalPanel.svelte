@@ -38,14 +38,14 @@
     <strong class:metric-missing={hotspot === null} title={hotspot === null ? hotspotReason : undefined}>{hotspot ? formatTemperature(hotspot.temperature) : "—"}</strong>
   </header>
 
-  <div class="perf-graph-block perf-graph-primary">
+  <div class="l-cut perf-graph-block perf-graph-primary">
     <div class="perf-graph-label"><span>Hotspot</span><small class:metric-missing={hotspot === null} title={hotspot === null ? hotspotReason : undefined}>{hotspot ? formatTemperature(hotspot.temperature) : "— Unsupported"}</small></div>
     <SparkGraph values={hotspot ? history.thermals[hotspot.id] ?? [] : []} max="auto" tall label="Thermal hotspot history" />
   </div>
 
   <DetailGrid items={details} />
 
-  <section class="sensor-table" aria-label="Temperature sensors">
+  <section class="l-cut sensor-table" aria-label="Temperature sensors">
     <header><span>Sensors</span><small>Current / max / critical</small></header>
     <div class="sensor-table-head"><span>Sensor</span><span>Current</span><span>Maximum</span><span>Critical</span></div>
     {#each thermal?.sensors ?? [] as sensor (sensor.id)}

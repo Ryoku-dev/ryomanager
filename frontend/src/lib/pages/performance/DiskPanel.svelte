@@ -48,12 +48,12 @@
     <strong>{disk ? formatPercent(disk.activePercent) : "—"}</strong>
   </header>
 
-  <div class="perf-graph-block perf-graph-primary">
+  <div class="l-cut perf-graph-block perf-graph-primary">
     <div class="perf-graph-label"><span>Active time</span><small>100%</small></div>
     <SparkGraph values={diskHistory?.active ?? []} max={100} tall label={`${disk?.name ?? "Disk"} active time history`} />
   </div>
 
-  <div class="perf-graph-block perf-graph-secondary">
+  <div class="l-cut perf-graph-block perf-graph-secondary">
     <div class="perf-graph-label">
       <span>Transfer rate</span>
       <small>{disk ? `Read ${formatRate(disk.readRate)} · Write ${formatRate(disk.writeRate)}` : "—"}</small>
@@ -64,7 +64,7 @@
 
   <DetailGrid items={details} />
 
-  <section class="mount-table" aria-label="Mounted filesystems">
+  <section class="l-cut mount-table" aria-label="Mounted filesystems">
     <header><span>Volumes</span><small>{disk?.mounts.length ?? 0} mounted</small></header>
     <div class="mount-table-head"><span>Mount</span><span>Filesystem</span><span>Used</span><span>Capacity</span></div>
     {#each disk?.mounts ?? [] as mount (mount.path)}

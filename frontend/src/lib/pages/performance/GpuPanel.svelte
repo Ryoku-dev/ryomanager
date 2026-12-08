@@ -55,18 +55,18 @@
     </strong>
   </header>
 
-  <div class="perf-graph-block perf-graph-primary">
+  <div class="l-cut perf-graph-block perf-graph-primary">
     <div class="perf-graph-label"><span>3D utilization</span><small class:metric-missing={gpu?.usage === null} title={gpu?.usage === null ? unsupported("usage", "GPU utilization is unsupported by this driver.") : undefined}>{gpu?.usage === null || gpu === null ? "— Unsupported" : formatPercent(gpu.usage)}</small></div>
     <SparkGraph values={gpuHistory?.usage ?? []} max={100} tall label={`${gpuDisplayName ?? "GPU"} utilization history`} />
   </div>
 
   <div class="performance-dual-graphs">
-    <div class="perf-graph-block perf-graph-secondary">
+    <div class="l-cut perf-graph-block perf-graph-secondary">
       <div class="perf-graph-label"><span>Encoder / decoder</span><small class:metric-missing={gpu?.encoder === null && gpu?.decoder === null} title={gpu?.encoder === null && gpu?.decoder === null ? unsupported("encoder", "Encoder and decoder utilization are unsupported by this driver.") : undefined}>{gpu?.encoder === null && gpu?.decoder === null ? "— Unsupported" : "100%"}</small></div>
       <SparkGraph values={gpuHistory?.encoder ?? []} secondary={gpuHistory?.decoder} max={100} label={`${gpuDisplayName ?? "GPU"} encoder and decoder history`} />
       <div class="perf-legend"><span>Encoder</span><span class="secondary">Decoder</span></div>
     </div>
-    <div class="perf-graph-block perf-graph-secondary">
+    <div class="l-cut perf-graph-block perf-graph-secondary">
       <div class="perf-graph-label"><span>GPU memory</span><small class:metric-missing={gpu?.memoryUsage === null} title={gpu?.memoryUsage === null ? unsupported("memoryUsage", "GPU memory utilization is unsupported by this driver.") : undefined}>{gpu?.memoryUsage === null || gpu === null ? "— Unsupported" : formatPercent(gpu.memoryUsage)}</small></div>
       <SparkGraph values={gpuHistory?.memory ?? []} max={100} label={`${gpuDisplayName ?? "GPU"} memory history`} />
     </div>

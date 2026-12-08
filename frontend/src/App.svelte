@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { watchAppearance } from "./lib/appearance";
+  import { glide } from "./lib/motion";
+  import ryokuMark from "./lib/assets/ryoku-mark.png";
   import { invoke } from "./lib/backend";
   import ProcessesPage from "./lib/pages/ProcessesPage.svelte";
   import PerformancePage from "./lib/pages/PerformancePage.svelte";
@@ -13,7 +16,7 @@
   const historyLimit = 60;
   const intervals: Record<Interval, number> = { live: 1000, minute: 60_000, three: 180_000 };
 
-  let page = $state<Page>("processes");
+  let page = $state<Page>("performance");
   let snapshot = $state<Snapshot | null>(null);
   let interval = $state<Interval>("live");
   let selectedGroupKey = $state<string | null>(null);
@@ -206,6 +209,7 @@
   let intervalMs = $derived(intervals[interval]);
 
   onMount(() => {
+    const stopAppearance = watchAppearance();
     let stopped = false;
     let timer = 0;
     let nextDue = Date.now();
@@ -231,6 +235,7 @@
 
     tick();
     return () => {
+      stopAppearance();
       stopped = true;
       window.clearTimeout(timer);
     };
@@ -239,54 +244,51 @@
 
 <svelte:head><title>RyoManager</title></svelte:head>
 
-<div class="app-shell" style={`--ryo-signal:${snapshot?.accent ?? "#7898a5"}`}>
+<div class="app-shell">
   <aside class="sidebar">
     <div class="rail-head">
       <div class="brand-plate">
-        <div class="brand-mark">力</div>
-        <div class="brand-copy"><div class="brand-name">RYOMANAGER</div><div class="brand-sub">//SYSTEM_CONTROL_</div></div>
-        <div class="brand-kanji">管</div>
+        <span class="brand-mark" style:mask-image={"url(" + ryokuMark + ")"} aria-hidden="true"></span>
+        <div class="brand-copy"><div class="brand-name">RyoManager</div></div>
+
       </div>
     </div>
 
     <nav class="nav" aria-label="RyoManager sections">
-      <div class="nav-group">
-        <div class="nav-heading"><span>01</span><b>MONITOR</b><i></i></div>
-        <button class:active={page === "processes"} onclick={() => page = "processes"}><span>Processes</span><span class="nav-jp">処理</span></button>
-        <button class:active={page === "performance"} onclick={() => page = "performance"}><span>Performance</span><span class="nav-jp">性能</span></button>
-        <button class:active={page === "system"} onclick={() => page = "system"}><span>System</span><span class="nav-jp">機体</span></button>
-      </div>
-      <div class="nav-group">
-        <div class="nav-heading"><span>02</span><b>CONTROL</b><i></i></div>
-        <button class="future" disabled><span>Startup</span><span class="nav-jp">起動</span><small>NEXT</small></button>
-        <button class="future" disabled><span>Services</span><span class="nav-jp">服務</span><small>NEXT</small></button>
+
+      <div class="nav-destinations" use:glide={"button.active"}>
+        {#each [{id:"performance" as Page, number:"01", name:"Performance", gloss:"性能"}, {id:"processes" as Page, number:"02", name:"Processes", gloss:"処理"}, {id:"system" as Page, number:"03", name:"System", gloss:"機体"}] as entry (entry.id)}
+          <button class:active={page === entry.id} aria-current={page === entry.id ? "page" : undefined} onclick={() => page = entry.id}>
+            <span class="nav-number">{entry.number}</span><span>{entry.name}</span><span class="nav-jp gloss">{entry.gloss}</span>
+          </button>
+        {/each}
       </div>
     </nav>
 
     <div class="sidebar-status">
-      <div class="status-rule"></div>
-      <div class="status-row"><span>CPU</span><strong>{snapshot ? pct(snapshot.cpu.usage) : "—"}</strong></div>
-      <div class="status-row"><span>MEM</span><strong>{snapshot ? pct(memoryPercent) : "—"}</strong></div>
-      <div class="status-row"><span>PROC</span><strong>{snapshot?.processCount ?? "—"}</strong></div>
-      <div class="host">{snapshot?.system.hostname ?? "COLLECTING…"}</div>
-      <div class="rail-foot-meta"><div><span>ED.</span><strong>001</strong></div><div class="barcode" aria-hidden="true"></div><span class="rail-plus">+</span></div>
+      <div class="nav-heading"><b>Live readings</b><i></i></div>
+      <div class="side-reading"><span>Processor</span><strong>{snapshot ? pct(snapshot.cpu.usage) : "—"}</strong><div class="side-meter"><i style:width={Math.min(100, Math.max(0,snapshot?.cpu.usage ?? 0)) + "%"}></i></div></div>
+      <div class="side-reading"><span>Memory</span><strong>{snapshot ? pct(memoryPercent) : "—"}</strong><div class="side-meter"><i style:width={Math.min(100,Math.max(0,memoryPercent)) + "%"}></i></div></div>
+      <div class="status-row"><span>Processes</span><strong>{snapshot?.processCount ?? "—"}</strong></div>
+      <div class="host">{snapshot?.system.hostname ?? "Collecting"}</div>
+
     </div>
   </aside>
 
-  <main class="main">
-    <header class="topbar">
-      <div class="eyebrow"><span class="eyebrow-rule"></span><span>RYOKU DESKTOP / RYOMANAGER</span><span class="jp">管理</span></div>
-      <div class="top-metrics"><span>CPU {snapshot ? pct(snapshot.cpu.usage) : "—"}</span><span class="dot">/</span><span>MEM {snapshot ? pct(memoryPercent) : "—"}</span><span class="dot">/</span><span class="top-runtime">{snapshot?.system.kernel ?? "—"}</span></div>
-    </header>
+  <main class="main l-cut">
+    <div class="registration-sheet" aria-hidden="true"></div>
+    {#if error}<div class="error-strip" role="alert"><span>Notice</span>{error}<button onclick={() => error = ""} aria-label="Dismiss error">×</button></div>{/if}
+    {#key page}
+      <div class="page-stage">
+        {#if page === "processes"}
+          <ProcessesPage {snapshot} {history} {interval} {selectedGroupKey} {selectedProcess} onIntervalChange={changeInterval} onSelectionChange={changeSelection} onError={reportError} />
+        {:else if page === "performance"}
+          <PerformancePage {snapshot} {history} onOpenProcess={openProcess} />
+        {:else}
+          <SystemPage {snapshot} />
+        {/if}
+      </div>
+    {/key}
 
-    {#if error}<div class="error-strip"><span>FAULT</span>{error}<button onclick={() => error = ""} aria-label="Dismiss error">×</button></div>{/if}
-
-    {#if page === "processes"}
-      <ProcessesPage {snapshot} {history} {interval} {selectedGroupKey} {selectedProcess} onIntervalChange={changeInterval} onSelectionChange={changeSelection} onError={reportError} />
-    {:else if page === "performance"}
-      <PerformancePage {snapshot} {history} onOpenProcess={openProcess} />
-    {:else}
-      <SystemPage {snapshot} {history} {intervalMs} />
-    {/if}
   </main>
 </div>

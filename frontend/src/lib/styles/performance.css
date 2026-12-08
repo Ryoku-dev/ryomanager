@@ -247,7 +247,7 @@
   padding: 2px;
   display: inline-flex;
   border: 1px solid var(--ryo-line-soft);
-  border-radius: 4px;
+  border-radius: var(--ryo-radius);
   background: var(--ryo-paper-lift);
 }
 
@@ -255,7 +255,7 @@
   min-height: 25px;
   padding: 0 10px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--ryo-radius);
   background: transparent;
   color: var(--ryo-ink-faint);
   font-family: var(--ryo-mono);
@@ -374,7 +374,7 @@
   min-width: 0;
   padding: 9px 10px 8px;
   border: 1px solid var(--ryo-line-soft);
-  border-radius: 4px;
+  border-radius: var(--ryo-radius);
   background: var(--ryo-panel-low);
 }
 
@@ -689,7 +689,8 @@
 
 .perf-drivers > header > div {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  min-width: 0;
   gap: 9px;
 }
 
@@ -705,7 +706,7 @@
   min-height: 46px;
   padding: 7px 13px;
   display: grid;
-  grid-template-columns: 22px minmax(150px, 1fr) minmax(70px, .65fr) 78px;
+  grid-template-columns: 24px 32px minmax(0, 1fr) minmax(40px, .65fr) minmax(62px, max-content);
   align-items: center;
   gap: 10px;
   border: 0;
@@ -840,7 +841,7 @@
   }
 
   .perf-driver-row {
-    grid-template-columns: 20px minmax(120px, 1fr) 64px;
+    grid-template-columns: 20px 32px minmax(0, 1fr) minmax(54px, max-content);
   }
 
   .perf-driver-row > i {

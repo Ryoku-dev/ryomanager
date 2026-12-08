@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { glide } from "../../motion";
   import SparkGraph from "../../components/SparkGraph.svelte";
   import type { History, Snapshot } from "../../types";
   import DetailGrid from "./DetailGrid.svelte";
@@ -71,15 +72,15 @@
   </header>
 
   <div class="perf-toolbar" aria-label="CPU graph options">
-    <div class="perf-segmented">
-      <button type="button" class:active={view === "overall"} onclick={() => view = "overall"}>Overall</button>
-      <button type="button" class:active={view === "logical"} onclick={() => view = "logical"}>Logical processors</button>
+    <div class="perf-segmented" use:glide={"button.active"} role="group" aria-label="Processor graph">
+      <button type="button" aria-pressed={view === "overall"} class:active={view === "overall"} onclick={() => view = "overall"}>Overall</button>
+      <button type="button" aria-pressed={view === "logical"} class:active={view === "logical"} onclick={() => view = "logical"}>Logical processors</button>
     </div>
     <label class="perf-check"><input type="checkbox" bind:checked={showKernel} /><span>Kernel time</span></label>
   </div>
 
   {#if view === "overall"}
-    <div class="perf-graph-block perf-graph-primary">
+    <div class="l-cut perf-graph-block perf-graph-primary">
       <div class="perf-graph-label">
         <span>{showKernel ? "User / kernel utilization" : "Overall utilization"}</span>
         <small>60 samples · 100%</small>
@@ -96,7 +97,7 @@
   {:else}
     <div class="core-grid" aria-label="Logical processor utilization">
       {#each cpu?.cores ?? [] as core (core.index)}
-        <div class:performance-core={core.kind === "performance"} class:efficiency-core={core.kind === "efficiency"}>
+        <div class="l-cut" class:performance-core={core.kind === "performance"} class:efficiency-core={core.kind === "efficiency"}>
           <header><span>CPU {core.index}</span><b>{formatPercent(core.usage)}</b></header>
           <SparkGraph values={history.cores[core.index] ?? []} max={100} label={`Logical processor ${core.index} history`} />
           <small>{core.kind === "performance" ? "P-core" : core.kind === "efficiency" ? "E-core" : "Logical"}{core.freqMhz === null ? "" : ` · ${formatFrequency(core.freqMhz)}`}</small>

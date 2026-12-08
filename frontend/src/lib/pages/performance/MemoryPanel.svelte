@@ -49,12 +49,12 @@
     <strong>{memory ? formatPercent(usedPercent) : "—"}</strong>
   </header>
 
-  <div class="perf-graph-block perf-graph-primary">
+  <div class="l-cut perf-graph-block perf-graph-primary">
     <div class="perf-graph-label"><span>Memory use</span><small>{memory ? formatBytes(memory.total) : "—"}</small></div>
     <SparkGraph values={history.memory} max={100} tall label="Physical memory use history" />
   </div>
 
-  <section class="composition-block" aria-label="Memory composition">
+  <section class="l-cut composition-block" aria-label="Memory composition">
     <header><span>Memory composition</span><small>{memory ? formatBytes(memory.available) : "—"} available</small></header>
     <div class="composition-bar" role="img" aria-label="In-use, reclaimable cache, and free memory">
       <i class="memory-used" style={`width:${Math.min(100, Math.max(0, usedPercent))}%`}></i>
@@ -69,7 +69,7 @@
     </div>
   </section>
 
-  <section class="swap-block" aria-label="Swap use">
+  <section class="l-cut swap-block" aria-label="Swap use">
     <header><span>Swap</span><small>{memory && memory.swapTotal > 0 ? `${formatBytes(memory.swapUsed)} / ${formatBytes(memory.swapTotal)}` : "Not configured"}</small></header>
     <div class="meter"><i style={`width:${Math.min(100, Math.max(0, swapPercent))}%`}></i></div>
     <SparkGraph values={history.swap} max={100} label="Swap use history" />

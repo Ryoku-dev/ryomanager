@@ -130,9 +130,7 @@
 <section class="page performance-page performance-workspace-page">
   <header class="page-head compact">
     <div class="title-block">
-      <div class="section-label"><i></i><span class="section-mark">性能</span><span>PERFORMANCE</span></div>
       <h1>Performance</h1>
-      <p>Live hardware readings with gaps left visible when collection pauses.</p>
     </div>
     <div class="performance-sample-meta">
       <span>Sample</span>
@@ -142,7 +140,9 @@
 
   <div class="performance-workspace">
     <Rail items={railItems} {selected} onSelect={(id) => selected = id} />
-    <main class="performance-detail">
+    <div class="performance-detail">
+      {#key selected}
+      <div class="resource-stage">
       {#if selected === "cpu"}
         <CpuPanel {snapshot} {history} {onOpenProcess} />
       {:else if selected === "memory"}
@@ -158,6 +158,8 @@
       {:else if selected === "thermals"}
         <ThermalPanel {snapshot} {history} {onOpenProcess} />
       {/if}
-    </main>
+      </div>
+      {/key}
+    </div>
   </div>
 </section>

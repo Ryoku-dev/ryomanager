@@ -49,6 +49,9 @@
 </script>
 
 <div class:tall class="graph" aria-label={label}>
+  {#if samples.length === 0}
+    <div class="graph-empty">No readings available</div>
+  {:else}
   <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img">
     <line x1="0" y1="10" x2="100" y2="10" class="grid" />
     <line x1="0" y1="20" x2="100" y2="20" class="grid" />
@@ -60,6 +63,7 @@
       <polyline {points} class="line secondary" />
     {/each}
   </svg>
+  {/if}
 </div>
 
 <style>
@@ -71,6 +75,9 @@
   .graph.tall {
     height: 220px;
   }
+
+  .graph:has(.graph-empty) { height: auto !important; min-height: 48px; }
+  .graph-empty { color: var(--ryo-ink-muted); padding: 12px 0; font-size: 12px; }
 
   svg {
     display: block;
@@ -87,7 +94,7 @@
 
   .line {
     fill: none;
-    stroke-width: .85;
+    stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
     stroke-linejoin: miter;
     stroke-linecap: square;

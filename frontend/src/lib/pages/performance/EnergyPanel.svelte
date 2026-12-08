@@ -46,17 +46,19 @@
       <p>{energy ? `${energy.source === "ac" ? "AC power" : energy.source === "battery" ? "On battery" : "Power source unknown"}${energy.batteryStatus ? ` · ${energy.batteryStatus}` : ""}` : "Waiting for power details…"}</p>
     </div>
     <strong class:metric-missing={energy?.batteryPower === null} title={energy?.batteryPower === null ? batteryReason : undefined}>
-      {energy?.batteryPower === null || energy === null ? "—" : formatWatts(energy.batteryPower)}
+      {energy?.batteryPower == null ? (energy?.source === "ac" ? "AC" : "—") : formatWatts(energy.batteryPower)}
     </strong>
   </header>
 
-  <div class="perf-graph-block perf-graph-primary">
+  {#if history.batteryPower.some(value => value !== null) || energy?.batteryPower != null}
+  <div class="l-cut perf-graph-block perf-graph-primary">
     <div class="perf-graph-label"><span>Battery draw</span><small class:metric-missing={energy?.batteryPower === null} title={energy?.batteryPower === null ? batteryReason : undefined}>{energy?.batteryPower === null || energy === null ? "— Unsupported" : formatWatts(energy.batteryPower)}</small></div>
     <SparkGraph values={history.batteryPower} max="auto" tall label="Battery power history" />
   </div>
+  {/if}
 
   {#if energy?.packagePower === null}
-    <aside class="access-note" title={packageReason}>
+    <aside class="l-cut access-note" title={packageReason}>
       <span>Power access restricted</span>
       <p>{packageReason}</p>
     </aside>

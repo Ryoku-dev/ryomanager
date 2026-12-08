@@ -9,6 +9,12 @@
   <img src="readme/assets/2026_10_10_19_00_42_screenshot.png" width="49%" />
 </p>
 
+## Lithic redesign
+
+Version 0.2.0 uses the shared Lithic web library, with desktop palette and motion preferences, a resource-first Performance page, and distro-aware process icons. The bundled library revision and font licences are retained in the source tree. Process collection and control remain native Go.
+
+On Niri with XWayland available, the app defaults to the tested X11 WebKit renderer to avoid incorrect Wayland scaling. Set GDK_BACKEND=wayland explicitly to opt out. This does not change the host session or GTK settings.
+
 ## Development
 
 RyoManager uses Wails 2, Go, Svelte 5 and Vite. The frontend lives in `frontend/`; the native Linux collector and process controls are implemented in Go.

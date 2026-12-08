@@ -58,7 +58,7 @@
     <strong>{primary ? formatRate(receiveRate + sendRate) : "—"}</strong>
   </header>
 
-  <div class="perf-graph-block perf-graph-primary">
+  <div class="l-cut perf-graph-block perf-graph-primary">
     <div class="perf-graph-label"><span>Throughput</span><small>Receive {formatRate(receiveRate)} · Send {formatRate(sendRate)}</small></div>
     <SparkGraph values={receiveHistory} secondary={sendHistory} max="auto" tall label={`${label} receive and send history`} />
     <div class="perf-legend"><span>Receive</span><span class="secondary">Send</span></div>

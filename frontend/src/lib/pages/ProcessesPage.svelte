@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { glide } from "../motion";
   import { invoke } from "../backend";
   import ProcessIcon from "../components/ProcessIcon.svelte";
   import SparkGraph from "../components/SparkGraph.svelte";
@@ -61,13 +62,13 @@
   ];
 
   const columns: { id: ColumnKey; label: string; width: string; default: boolean }[] = [
-    { id: "status", label: "Status", width: "56px", default: true },
-    { id: "cpu", label: "CPU", width: "64px", default: true },
-    { id: "memory", label: "Memory", width: "72px", default: true },
-    { id: "disk", label: "Disk", width: "64px", default: true },
-    { id: "gpu", label: "GPU", width: "64px", default: true },
-    { id: "energy", label: "Energy", width: "64px", default: true },
-    { id: "pid", label: "PID", width: "64px", default: true },
+    { id: "status", label: "Status", width: "76px", default: true },
+    { id: "cpu", label: "CPU", width: "78px", default: true },
+    { id: "memory", label: "Memory", width: "88px", default: true },
+    { id: "disk", label: "Disk", width: "92px", default: true },
+    { id: "gpu", label: "GPU", width: "78px", default: true },
+    { id: "energy", label: "Energy", width: "108px", default: true },
+    { id: "pid", label: "PID", width: "86px", default: true },
     { id: "threads", label: "Threads", width: "72px", default: false },
     { id: "user", label: "User", width: "104px", default: false },
     { id: "nice", label: "Nice", width: "64px", default: false },
@@ -328,6 +329,16 @@
   }
 
   function handleKeyboard(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      if (pendingEnd) { pendingEnd = null; return; }
+      const chooser = document.querySelector<HTMLDetailsElement>(".column-chooser[open]");
+      if (chooser) { chooser.open = false; chooser.querySelector("summary")?.focus(); return; }
+    }
+    if ((event.key === "/" || ((event.ctrlKey || event.metaKey) && ["f","k"].includes(event.key.toLowerCase()))) && !(event.target instanceof HTMLInputElement)) {
+      event.preventDefault();
+      document.querySelector<HTMLInputElement>(".search input")?.focus();
+      return;
+    }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
     if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Delete"].includes(event.key)) return;
     event.preventDefault();
@@ -549,8 +560,8 @@
   }
 
   let visibleColumns = $derived(columns.filter((column) => enabledColumns.includes(column.id)));
-  let gridTemplate = $derived(`minmax(240px, 1fr) ${visibleColumns.map((column) => column.width).join(" ")}`);
-  let tableMinWidth = $derived(240 + visibleColumns.reduce((total, column) => total + Number.parseInt(column.width, 10), 0));
+  let gridTemplate = $derived(`minmax(220px, 1fr) ${visibleColumns.map((column) => column.width).join(" ")}`);
+  let tableMinWidth = $derived(220 + visibleColumns.reduce((total, column) => total + Number.parseInt(column.width, 10), 0));
   let filteredGroups = $derived((snapshot?.groups ?? []).filter((group) => groupMatches(group)));
   let preparedGroups = $derived.by((): PreparedGroup[] => sortedGroups(filteredGroups).map((group) => ({
     group,
@@ -609,7 +620,7 @@
     let cancelled = false;
     let loading = false;
     const load = async () => {
-      if (loading) return;
+      if (loading || document.hidden) return;
       loading = true;
       try {
         const detail = await invoke<ProcessInfo>("process_detail", args);
@@ -630,6 +641,7 @@
 
   $effect(() => {
     if (selectedIdentity !== priorityIdentity) {
+      pendingEnd = null;
       priorityIdentity = selectedIdentity;
       priorityNice = inspectedProcess?.nice ?? 0;
     }
@@ -641,15 +653,18 @@
 <section class="page processes-page">
   <div class="page-head processes-head">
     <div class="title-block">
-      <div class="section-label"><i></i><span class="section-mark">力</span> SYSTEM / PROCESSES <span>処理</span><b>01</b></div>
       <h1>Processes</h1>
-      <p>Apps and services grouped by identity, with every reading tied to a live process.</p>
+      <div class="page-specs"><span>{filteredGroups.length} groups</span><span>{snapshot?.processCount ?? "—"} processes</span><span>{snapshot?.windowsSource === "shell" ? "Windows linked" : "Window data unavailable"}</span></div>
     </div>
+  </div>
+
+
+  <div class="process-toolbar">
     <div class="head-actions process-tools">
-      <label class="search"><span>⌕</span><input bind:value={query} placeholder="Search name, command, PID or window" /></label>
+      <label class="search"><span>⌕</span><input aria-label="Search processes" bind:value={query} placeholder="Search name, command, PID or window" /></label>
       <label class="group-toggle"><input type="checkbox" bind:checked={groupByType} /><span>Group by type</span></label>
       <details class="column-chooser">
-        <summary aria-label="Choose columns">•••</summary>
+        <summary aria-label="Choose columns">Columns <span aria-hidden="true">⌄</span></summary>
         <div class="column-menu">
           <strong>Columns</strong>
           {#each columns as column (column.id)}
@@ -658,20 +673,15 @@
         </div>
       </details>
     </div>
+    <div class="refresh-control"><span>Sampling</span><div class="interval-switch" use:glide={"button.active"} role="group" aria-label="Refresh interval">
+          {#each intervals as option (option.id)}
+            <button aria-pressed={interval === option.id} class:active={interval === option.id} onclick={() => onIntervalChange(option.id)}>{option.label}</button>
+          {/each}
+        </div></div>
   </div>
 
   <div class="process-workspace" class:inspecting={selectedGroup !== null}>
-    <div class="process-table-shell">
-      <div class="table-kicker">
-        <span>{filteredGroups.length} GROUPS / {snapshot?.processCount ?? "—"} PROCESSES</span>
-        <div class="interval-switch" role="group" aria-label="Refresh interval">
-          {#each intervals as option (option.id)}
-            <button class:active={interval === option.id} onclick={() => onIntervalChange(option.id)}>{option.label}</button>
-          {/each}
-        </div>
-        <span>{snapshot?.windowsSource === "shell" ? "WINDOWS LINKED" : "WINDOW DATA UNAVAILABLE"}</span>
-      </div>
-
+    <div class="l-cut process-table-shell">
       <div class="process-scroll">
         <div class="process-table" style={`--process-grid:${gridTemplate};--process-min:${tableMinWidth}px`}>
           <div class="process-header process-data-grid">
@@ -726,7 +736,7 @@
               <div class="process-section">
                 <button class="section-header" onclick={() => toggleSection(section.category)} onkeydown={(event) => handleSectionKey(event, section.category)}>
                   <span class="section-caret" class:closed={section.collapsed}>⌄</span>
-                  <strong>{section.label}</strong><span>{section.groups.length}</span><i></i>
+                  <strong>{section.label}</strong><i></i><span>{String(section.groups.length).padStart(2, "0")}</span>
                 </button>
                 {#if !section.collapsed}
                   {@render groupRows(section.groups)}
@@ -744,7 +754,7 @@
       </div>
     </div>
 
-    <aside class="process-inspector" class:open={selectedGroup !== null}>
+    <aside class="l-cut process-inspector" class:open={selectedGroup !== null}>
       {#if selectedGroup && inspectedProcess}
         <div class="inspector-scroll">
           <div class="inspector-head inspector-identity">
@@ -820,16 +830,16 @@
 
         <div class="inspector-footer">
           {#if pendingEnd}
-            <div class="action-confirm"><span>{pendingEnd === "force" ? "Force stop" : "End"} {selectedMember ? `PID ${selectedMember.pid}` : `all ${selectedGroup.members.length} members`}?</span><button disabled={busy} onclick={confirmEnd}>Confirm</button><button disabled={busy} onclick={() => pendingEnd = null}>Cancel</button></div>
+            <div class="action-confirm"><span>{pendingEnd === "force" ? "Force stop" : "End"} {selectedMember ? `PID ${selectedMember.pid}` : `all ${selectedGroup.members.length} members`}?</span><button class="l-cut button danger-confirm" disabled={busy} onclick={confirmEnd}>Confirm</button><button class="l-cut button" disabled={busy} onclick={() => pendingEnd = null}>Cancel</button></div>
           {/if}
           {#if actionMessage}<div class="action-message">{actionMessage}</div>{/if}
           <div class="priority-control"><span>Priority <small>Raising it may require root.</small></span><div><button disabled={busy || priorityNice <= -20} onclick={() => setNice(priorityNice - 1)}>−</button><strong>{priorityNice}</strong><button disabled={busy || priorityNice >= 19} onclick={() => setNice(priorityNice + 1)}>+</button></div></div>
           <div class="inspector-actions">
-            <button class="button" disabled={busy} onclick={() => signal(isSuspended ? "resume" : "suspend")}>{isSuspended ? "Resume" : "Suspend"}</button>
-            <button class="button" disabled={busy || !inspectedProcess.exe} onclick={openLocation}>Open location</button>
-            <button class="button" disabled={!inspectedProcess.command} onclick={copyCommand}>Copy command</button>
-            <button class="button" disabled={busy} onclick={() => requestEnd("end")}>End task</button>
-            <button class="button danger" disabled={busy} onclick={() => requestEnd("force")}>Force stop</button>
+            <button class="l-cut button" disabled={busy} onclick={() => signal(isSuspended ? "resume" : "suspend")}>{isSuspended ? "Resume" : "Suspend"}</button>
+            <button class="l-cut button" disabled={busy || !inspectedProcess.exe} onclick={openLocation}>Open location</button>
+            <button class="l-cut button" disabled={!inspectedProcess.command} onclick={copyCommand}>Copy command</button>
+            <button class="l-cut button" disabled={busy} onclick={() => requestEnd("end")}>End task</button>
+            <button class="l-cut button danger" disabled={busy} onclick={() => requestEnd("force")}>Force stop</button>
           </div>
         </div>
       {/if}

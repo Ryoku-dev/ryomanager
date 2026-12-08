@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowJs": true,
+    "noEmit": true,
     "checkJs": false,
     "isolatedModules": true,
     "esModuleInterop": true,

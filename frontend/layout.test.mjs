@@ -178,17 +178,21 @@ test(
       [
         "--headless",
         "--disable-gpu",
+        // a build container has no user namespaces for Chromium's own sandbox
+        ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
         "--window-size=1400,1000",
         `--user-data-dir=${profile}`,
         `${server.resolvedUrls.local[0]}walk`,
       ],
       { stdio: "ignore" },
     );
+    const gone = new Promise((done) => child.once("exit", done).once("error", done));
     try {
-      assert.deepEqual(await faults, []);
+      const early = gone.then(() => assert.fail(`${browser} closed before it finished`));
+      assert.deepEqual(await Promise.race([faults, early]), []);
     } finally {
       child.kill();
-      await new Promise((done) => child.once("exit", done));
+      await gone;
       await server.close();
       rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     }

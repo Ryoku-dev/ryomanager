@@ -35,7 +35,7 @@ func appearanceMap(value any) map[string]any {
 
 func appearanceRoles(value map[string]any) map[string]string {
 	result := map[string]string{}
-	for _, key := range strings.Fields("surface surfaceDim surfaceBright surfaceContainerLowest surfaceContainerLow surfaceContainer surfaceContainerHigh surfaceContainerHighest onSurface onSurfaceVariant outline outlineVariant primary onPrimary primaryContainer onPrimaryContainer secondary secondaryContainer onSecondaryContainer error onError errorContainer onErrorContainer") {
+	for _, key := range strings.Fields("surface surfaceDim surfaceBright surfaceContainerLowest surfaceContainerLow surfaceContainer surfaceContainerHigh surfaceContainerHighest onSurface onSurfaceVariant outline outlineVariant primary onPrimary tertiary onTertiary primaryContainer onPrimaryContainer secondary secondaryContainer onSecondaryContainer onSecondary tertiaryContainer onTertiaryContainer inverseSurface inverseOnSurface inversePrimary scrim error onError errorContainer onErrorContainer") {
 		if color, ok := value[key].(string); ok && appearanceColour.MatchString(color) {
 			result[key] = color
 		}

@@ -1,0 +1,29 @@
+# scripts/release-build.sh puts the source archive beside this file and sets the version.
+pkgname=ryomanager
+pkgver=${RYOMANAGER_VERSION:?}
+pkgrel=1
+pkgdesc="System manager for Ryoku"
+arch=('x86_64')
+url="https://github.com/Ryoku-dev/ryomanager"
+license=('GPL-3.0-only')
+depends=('gtk3' 'webkit2gtk-4.1' 'hicolor-icon-theme')
+optdepends=('udisks2: create, resize and format volumes'
+            'ntfs-3g: Windows volumes'
+            'exfatprogs: volumes for any computer'
+            'dosfstools: volumes for older devices'
+            'iproute2: cut a connection'
+            'nftables: block an address')
+makedepends=('go' 'pkgconf')
+options=('!debug')
+source=("ryomanager-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "ryomanager-$pkgver"
+  GOFLAGS='-mod=vendor -modcacherw' make build
+}
+
+package() {
+  cd "ryomanager-$pkgver"
+  make DESTDIR="$pkgdir" install
+}

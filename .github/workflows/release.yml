@@ -1,0 +1,49 @@
+name: Release
+
+# Every push to main publishes a stable release, every push to unstable-dev a
+# prerelease. Ryoku's stable and unstable channels take each from here.
+on:
+  push:
+    branches: [main, unstable-dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    timeout-minutes: 40
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed base-devel git go nodejs npm gtk3 webkit2gtk-4.1 github-cli chromium ttf-dejavu
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check, test and build
+        id: build
+        run: |
+          # makepkg refuses to run as root
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          version=$(scripts/next-version.sh)
+          runuser -u builder -- scripts/release-build.sh "$version" dist
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/unstable-dev')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          flags=(--prerelease --latest=false)
+          [[ $GITHUB_REF != refs/heads/main ]] || flags=(--latest)
+          gh release create "v$VERSION" dist/ryomanager-* --target "$GITHUB_SHA" \
+            --title "RyoManager $VERSION" --generate-notes "${flags[@]}"

@@ -1,13 +1,285 @@
 export namespace main {
-
+	
+	export class DayUsage {
+	    date: string;
+	    hours: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DayUsage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.date = source["date"];
+	        this.hours = source["hours"];
+	    }
+	}
+	export class ActivityReport {
+	    source: string;
+	    since: string;
+	    boots: number;
+	    days: DayUsage[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ActivityReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.source = source["source"];
+	        this.since = source["since"];
+	        this.boots = source["boots"];
+	        this.days = this.convertValues(source["days"], DayUsage);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AddressDetail {
+	    names: string[];
+	    network: string;
+	    owner: string;
+	    country: string;
+	    contact: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AddressDetail(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.names = source["names"];
+	        this.network = source["network"];
+	        this.owner = source["owner"];
+	        this.country = source["country"];
+	        this.contact = source["contact"];
+	    }
+	}
+	export class InstalledApp {
+	    key: string;
+	    canRemove: boolean;
+	    summary: string;
+	    name: string;
+	    package: string;
+	    source: string;
+	    version: string;
+	    bytes: number;
+	    update: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new InstalledApp(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.canRemove = source["canRemove"];
+	        this.summary = source["summary"];
+	        this.name = source["name"];
+	        this.package = source["package"];
+	        this.source = source["source"];
+	        this.version = source["version"];
+	        this.bytes = source["bytes"];
+	        this.update = source["update"];
+	    }
+	}
+	export class AppInventory {
+	    apps: InstalledApp[];
+	    total: number;
+	    count: number;
+	    unknown: number;
+	    updates: number;
+	    partial: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AppInventory(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.apps = this.convertValues(source["apps"], InstalledApp);
+	        this.total = source["total"];
+	        this.count = source["count"];
+	        this.unknown = source["unknown"];
+	        this.updates = source["updates"];
+	        this.partial = source["partial"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AppJob {
+	    key: string;
+	    verb: string;
+	    name: string;
+	    step: string;
+	    done: number;
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new AppJob(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.verb = source["verb"];
+	        this.name = source["name"];
+	        this.step = source["step"];
+	        this.done = source["done"];
+	        this.total = source["total"];
+	    }
+	}
+	export class AppUse {
+	    key: string;
+	    data: number;
+	    cache: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new AppUse(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.data = source["data"];
+	        this.cache = source["cache"];
+	    }
+	}
+	export class Finding {
+	    level: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Finding(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.level = source["level"];
+	        this.text = source["text"];
+	    }
+	}
+	export class Owner {
+	    pid: number;
+	    startTime: number;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Owner(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pid = source["pid"];
+	        this.startTime = source["startTime"];
+	        this.name = source["name"];
+	    }
+	}
+	export class Connection {
+	    protocol: string;
+	    local: string;
+	    remote: string;
+	    state: string;
+	    owner?: Owner;
+	    reach: string;
+	    findings: Finding[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Connection(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.protocol = source["protocol"];
+	        this.local = source["local"];
+	        this.remote = source["remote"];
+	        this.state = source["state"];
+	        this.owner = this.convertValues(source["owner"], Owner);
+	        this.reach = source["reach"];
+	        this.findings = this.convertValues(source["findings"], Finding);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ConnectionDetail {
+	    exe: string;
+	    command: string;
+	    package: string;
+	    user: string;
+	    parents: string[];
+	    started: number;
+	    changed: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ConnectionDetail(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.exe = source["exe"];
+	        this.command = source["command"];
+	        this.package = source["package"];
+	        this.user = source["user"];
+	        this.parents = source["parents"];
+	        this.started = source["started"];
+	        this.changed = source["changed"];
+	    }
+	}
 	export class CpuCache {
 	    level: string;
 	    size: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new CpuCache(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.level = source["level"];
@@ -19,11 +291,11 @@ export namespace main {
 	    usage: number;
 	    freqMhz?: number;
 	    kind?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new CpuCore(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.index = source["index"];
@@ -39,11 +311,11 @@ export namespace main {
 	    full10?: number;
 	    full60?: number;
 	    full300?: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Pressure(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.some10 = source["some10"];
@@ -77,11 +349,11 @@ export namespace main {
 	    virtualization?: string;
 	    caches: CpuCache[];
 	    pressure?: Pressure;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new CpuInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.usage = source["usage"];
@@ -107,7 +379,7 @@ export namespace main {
 	        this.caches = this.convertValues(source["caches"], CpuCache);
 	        this.pressure = this.convertValues(source["pressure"], Pressure);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -126,17 +398,164 @@ export namespace main {
 		    return a;
 		}
 	}
+	
+	export class DiskJob {
+	    operation: string;
+	    progress: number;
+	    known: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiskJob(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.operation = source["operation"];
+	        this.progress = source["progress"];
+	        this.known = source["known"];
+	    }
+	}
+	export class Region {
+	    id: string;
+	    device: string;
+	    kind: string;
+	    offset: number;
+	    size: number;
+	    uuid: string;
+	    label: string;
+	    letter: string;
+	    fs: string;
+	    used: number;
+	    available: number;
+	    mounts: string[];
+	    system: boolean;
+	    min: number;
+	    max: number;
+	    fixed: string;
+	    offline: boolean;
+	    canCheck: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Region(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.device = source["device"];
+	        this.kind = source["kind"];
+	        this.offset = source["offset"];
+	        this.size = source["size"];
+	        this.uuid = source["uuid"];
+	        this.label = source["label"];
+	        this.letter = source["letter"];
+	        this.fs = source["fs"];
+	        this.used = source["used"];
+	        this.available = source["available"];
+	        this.mounts = source["mounts"];
+	        this.system = source["system"];
+	        this.min = source["min"];
+	        this.max = source["max"];
+	        this.fixed = source["fixed"];
+	        this.offline = source["offline"];
+	        this.canCheck = source["canCheck"];
+	    }
+	}
+	export class Disk {
+	    id: string;
+	    device: string;
+	    name: string;
+	    bus: string;
+	    size: number;
+	    table: string;
+	    system: boolean;
+	    removable: boolean;
+	    canEject: boolean;
+	    readOnly: boolean;
+	    health: string;
+	    regions: Region[];
+	    job?: DiskJob;
+	
+	    static createFrom(source: any = {}) {
+	        return new Disk(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.device = source["device"];
+	        this.name = source["name"];
+	        this.bus = source["bus"];
+	        this.size = source["size"];
+	        this.table = source["table"];
+	        this.system = source["system"];
+	        this.removable = source["removable"];
+	        this.canEject = source["canEject"];
+	        this.readOnly = source["readOnly"];
+	        this.health = source["health"];
+	        this.regions = this.convertValues(source["regions"], Region);
+	        this.job = this.convertValues(source["job"], DiskJob);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class DiskChange {
+	    action: string;
+	    disk: string;
+	    id: string;
+	    uuid: string;
+	    offset: number;
+	    size: number;
+	    target: number;
+	    name: string;
+	    letter: string;
+	    fs: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiskChange(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.action = source["action"];
+	        this.disk = source["disk"];
+	        this.id = source["id"];
+	        this.uuid = source["uuid"];
+	        this.offset = source["offset"];
+	        this.size = source["size"];
+	        this.target = source["target"];
+	        this.name = source["name"];
+	        this.letter = source["letter"];
+	        this.fs = source["fs"];
+	    }
+	}
 	export class DiskMount {
 	    path: string;
 	    fs: string;
 	    used: number;
 	    total: number;
 	    system: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new DiskMount(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
@@ -160,11 +579,11 @@ export namespace main {
 	    readTotal: number;
 	    writeTotal: number;
 	    mounts: DiskMount[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new DiskInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -181,7 +600,7 @@ export namespace main {
 	        this.writeTotal = source["writeTotal"];
 	        this.mounts = this.convertValues(source["mounts"], DiskMount);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -200,7 +619,42 @@ export namespace main {
 		    return a;
 		}
 	}
-
+	
+	
+	export class DiskReport {
+	    disks: Disk[];
+	    filesystems: string[];
+	    letters: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new DiskReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.disks = this.convertValues(source["disks"], Disk);
+	        this.filesystems = source["filesystems"];
+	        this.letters = source["letters"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class EnergyInfo {
 	    source: string;
 	    batteryPercent?: number;
@@ -213,11 +667,11 @@ export namespace main {
 	    cycleCount?: number;
 	    packagePower?: number;
 	    limits: Record<string, string>;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new EnergyInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.source = source["source"];
@@ -232,6 +686,179 @@ export namespace main {
 	        this.packagePower = source["packagePower"];
 	        this.limits = source["limits"];
 	    }
+	}
+	
+	export class FolderItem {
+	    name: string;
+	    directory: boolean;
+	    bytes: number;
+	    files: number;
+	    skipped: number;
+	    modified: number;
+	    canTrash: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FolderItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.directory = source["directory"];
+	        this.bytes = source["bytes"];
+	        this.files = source["files"];
+	        this.skipped = source["skipped"];
+	        this.modified = source["modified"];
+	        this.canTrash = source["canTrash"];
+	    }
+	}
+	export class LargeFile {
+	    path: string;
+	    bytes: number;
+	    modified: number;
+	    canTrash: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new LargeFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.bytes = source["bytes"];
+	        this.modified = source["modified"];
+	        this.canTrash = source["canTrash"];
+	    }
+	}
+	export class FolderReport {
+	    path: string;
+	    root: string;
+	    items: FolderItem[];
+	    entries: number;
+	    skipped: number;
+	    files: number;
+	    bytes: number;
+	    largest: LargeFile[];
+	    volume: number;
+	    seconds: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new FolderReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.root = source["root"];
+	        this.items = this.convertValues(source["items"], FolderItem);
+	        this.entries = source["entries"];
+	        this.skipped = source["skipped"];
+	        this.files = source["files"];
+	        this.bytes = source["bytes"];
+	        this.largest = this.convertValues(source["largest"], LargeFile);
+	        this.volume = source["volume"];
+	        this.seconds = source["seconds"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class TaskReading {
+	    pid: number;
+	    name: string;
+	    cpu: number;
+	    memory: number;
+	    disk?: number;
+	    threads: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new TaskReading(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pid = source["pid"];
+	        this.name = source["name"];
+	        this.cpu = source["cpu"];
+	        this.memory = source["memory"];
+	        this.disk = source["disk"];
+	        this.threads = source["threads"];
+	    }
+	}
+	export class Reading {
+	    time: number;
+	    cpu: number;
+	    memory: number;
+	    disk: number;
+	    network: number;
+	    gpu?: number;
+	    temperature?: number;
+	    battery?: number;
+	    processes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Reading(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.time = source["time"];
+	        this.cpu = source["cpu"];
+	        this.memory = source["memory"];
+	        this.disk = source["disk"];
+	        this.network = source["network"];
+	        this.gpu = source["gpu"];
+	        this.temperature = source["temperature"];
+	        this.battery = source["battery"];
+	        this.processes = source["processes"];
+	    }
+	}
+	export class Frame {
+	    reading: Reading;
+	    tasks: TaskReading[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Frame(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.reading = this.convertValues(source["reading"], Reading);
+	        this.tasks = this.convertValues(source["tasks"], TaskReading);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class GpuInfo {
 	    index: number;
@@ -251,11 +878,11 @@ export namespace main {
 	    driver?: string;
 	    pstate?: string;
 	    limits: Record<string, string>;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new GpuInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.index = source["index"];
@@ -277,6 +904,52 @@ export namespace main {
 	        this.limits = source["limits"];
 	    }
 	}
+	export class HistoryEvent {
+	    time: number;
+	    kind: string;
+	    label: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryEvent(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.time = source["time"];
+	        this.kind = source["kind"];
+	        this.label = source["label"];
+	    }
+	}
+	export class HourPeak {
+	    time: number;
+	    value: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new HourPeak(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.time = source["time"];
+	        this.value = source["value"];
+	    }
+	}
+	
+	
+	export class LaunchChoice {
+	    name: string;
+	    command: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LaunchChoice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.command = source["command"];
+	    }
+	}
 	export class MemoryInfo {
 	    total: number;
 	    used: number;
@@ -295,11 +968,11 @@ export namespace main {
 	    zswap?: number;
 	    pressure?: Pressure;
 	    limits: Record<string, string>;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new MemoryInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.total = source["total"];
@@ -320,7 +993,7 @@ export namespace main {
 	        this.pressure = this.convertValues(source["pressure"], Pressure);
 	        this.limits = source["limits"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -356,11 +1029,11 @@ export namespace main {
 	    signal?: number;
 	    frequencyMhz?: number;
 	    driver?: string;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new NetworkInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -381,11 +1054,61 @@ export namespace main {
 	        this.driver = source["driver"];
 	    }
 	}
-
+	
+	export class PackageStatus {
+	    id: string;
+	    installed: boolean;
+	    version: string;
+	    latest: string;
+	    channel: string;
+	    update: boolean;
+	    packaged: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PackageStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.installed = source["installed"];
+	        this.version = source["version"];
+	        this.latest = source["latest"];
+	        this.channel = source["channel"];
+	        this.update = source["update"];
+	        this.packaged = source["packaged"];
+	    }
+	}
+	export class PowerReport {
+	    active_profile: string;
+	    profiles: string[];
+	    charge_limit: number;
+	    charge_limit_supported: boolean;
+	    aspm: string;
+	    aspm_supported: boolean;
+	    graphics: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PowerReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.active_profile = source["active_profile"];
+	        this.profiles = source["profiles"];
+	        this.charge_limit = source["charge_limit"];
+	        this.charge_limit_supported = source["charge_limit_supported"];
+	        this.aspm = source["aspm"];
+	        this.aspm_supported = source["aspm_supported"];
+	        this.graphics = source["graphics"];
+	    }
+	}
+	
 	export class ProcessInfo {
 	    pid: number;
 	    parentPid?: number;
 	    startTime: number;
+	    startedAt: number;
 	    name: string;
 	    exe?: string;
 	    command: string;
@@ -424,16 +1147,17 @@ export namespace main {
 	    oomScore?: number;
 	    lastCpu?: number;
 	    windows: WindowRef[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ProcessInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.pid = source["pid"];
 	        this.parentPid = source["parentPid"];
 	        this.startTime = source["startTime"];
+	        this.startedAt = source["startedAt"];
 	        this.name = source["name"];
 	        this.exe = source["exe"];
 	        this.command = source["command"];
@@ -473,7 +1197,7 @@ export namespace main {
 	        this.lastCpu = source["lastCpu"];
 	        this.windows = this.convertValues(source["windows"], WindowRef);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -499,11 +1223,11 @@ export namespace main {
 	    workspace: string;
 	    output: string;
 	    focused: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new WindowRef(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -537,11 +1261,11 @@ export namespace main {
 	    energyScore: number;
 	    threads: number;
 	    members: ProcessInfo[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ProcessGroup(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.key = source["key"];
@@ -567,7 +1291,7 @@ export namespace main {
 	        this.threads = source["threads"];
 	        this.members = this.convertValues(source["members"], ProcessInfo);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -586,7 +1310,27 @@ export namespace main {
 		    return a;
 		}
 	}
-
+	
+	
+	
+	export class Service {
+	    unit: string;
+	    description: string;
+	    active: string;
+	    sub: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Service(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.unit = source["unit"];
+	        this.description = source["description"];
+	        this.active = source["active"];
+	        this.sub = source["sub"];
+	    }
+	}
 	export class SystemInfo {
 	    hostname: string;
 	    os: string;
@@ -594,11 +1338,11 @@ export namespace main {
 	    cpuModel: string;
 	    logicalCpus: number;
 	    physicalCores: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new SystemInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.hostname = source["hostname"];
@@ -616,11 +1360,11 @@ export namespace main {
 	    temperature: number;
 	    max?: number;
 	    critical?: number;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ThermalSensor(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -634,17 +1378,17 @@ export namespace main {
 	export class ThermalInfo {
 	    hotspot?: ThermalSensor;
 	    sensors: ThermalSensor[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new ThermalInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.hotspot = this.convertValues(source["hotspot"], ThermalSensor);
 	        this.sensors = this.convertValues(source["sensors"], ThermalSensor);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -680,11 +1424,11 @@ export namespace main {
 	    groups: ProcessGroup[];
 	    system: SystemInfo;
 	    limits: Record<string, string>;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new Snapshot(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.timestampMs = source["timestampMs"];
@@ -704,7 +1448,7 @@ export namespace main {
 	        this.system = this.convertValues(source["system"], SystemInfo);
 	        this.limits = source["limits"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -723,9 +1467,129 @@ export namespace main {
 		    return a;
 		}
 	}
-
-
-
+	export class StartupEntry {
+	    file: string;
+	    name: string;
+	    source: string;
+	    enabled: boolean;
+	    foreign: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new StartupEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.name = source["name"];
+	        this.source = source["source"];
+	        this.enabled = source["enabled"];
+	        this.foreign = source["foreign"];
+	    }
+	}
+	export class Variable {
+	    key: string;
+	    value: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Variable(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.value = source["value"];
+	    }
+	}
+	export class StartupReport {
+	    editable: boolean;
+	    commands: string[];
+	    variables: Variable[];
+	    entries: StartupEntry[];
+	
+	    static createFrom(source: any = {}) {
+	        return new StartupReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.editable = source["editable"];
+	        this.commands = source["commands"];
+	        this.variables = this.convertValues(source["variables"], Variable);
+	        this.entries = this.convertValues(source["entries"], StartupEntry);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	
+	
+	export class Timeline {
+	    recording: boolean;
+	    points: Reading[];
+	    events: HistoryEvent[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Timeline(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.recording = source["recording"];
+	        this.points = this.convertValues(source["points"], Reading);
+	        this.events = this.convertValues(source["events"], HistoryEvent);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class TrashReport {
+	    bytes: number;
+	    items: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new TrashReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.bytes = source["bytes"];
+	        this.items = source["items"];
+	    }
+	}
+	
 
 }
 

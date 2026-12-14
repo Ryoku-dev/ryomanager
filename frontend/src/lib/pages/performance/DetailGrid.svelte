@@ -4,11 +4,11 @@
   let { items = [] }: { items?: DetailItem[] } = $props();
 </script>
 
-<div class="detail-grid perf-detail-grid">
+<div class="l-cut detail-grid perf-detail-grid">
   {#each items as item}
     <div class:wide={item.wide}>
       <span>{item.label}</span>
-      <strong class:metric-missing={item.value === null} title={item.value === null ? item.reason : undefined}>
+      <strong class:metric-missing={item.value === null} data-peek={item.value === null ? item.reason : undefined}>
         {#if item.value === null}
           <b>—</b><small>Unsupported</small>
         {:else}

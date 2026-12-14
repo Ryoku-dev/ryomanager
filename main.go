@@ -2,40 +2,50 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"log"
 	"os"
-	"strings"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	// Keep the WebKit rendering workaround local to Niri sessions.
-	if os.Getenv("GDK_BACKEND") == "" && os.Getenv("DISPLAY") != "" && strings.EqualFold(os.Getenv("XDG_CURRENT_DESKTOP"), "niri") {
-		_ = os.Setenv("GDK_BACKEND", "x11")
-		if os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER") == "" {
-			_ = os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+	page := startPage(os.Args[1:])
+	if page == "" && len(os.Args) > 1 || filepath.Base(os.Args[0]) == "ryoku-manager" {
+		if err := cli(os.Args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
 		}
+		return
 	}
 	app := NewApp()
+	app.page = page
+	single := &options.SingleInstanceLock{UniqueId: "dev.ryoku.ryomanager", OnSecondInstanceLaunch: app.reopen}
+	if os.Getenv("devserver") != "" {
+		single = nil
+	}
 
 	if err := wails.Run(&options.App{
 		Title:     "RyoManager",
 		Width:     1380,
 		Height:    860,
-		MinWidth:  980,
-		MinHeight: 640,
+		MinWidth:  680,
+		MinHeight: 540,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 9, G: 9, B: 10, A: 1},
-		OnStartup:        app.startup,
+		SingleInstanceLock: single,
+
+		OnStartup:  app.startup,
+		OnShutdown: app.shutdown,
 		Linux: &linux.Options{
 			WebviewGpuPolicy: linux.WebviewGpuPolicyAlways,
 		},
@@ -46,3 +56,22 @@ func main() {
 		log.Fatal(err)
 	}
 }
+
+// startPage reads "--page storage/apps". The page itself checks the name.
+func startPage(args []string) string {
+	if len(args) == 2 && args[0] == "--page" {
+		return args[1]
+	}
+	return ""
+}
+
+// reopen brings the running window forward when the app is started again.
+func (a *App) reopen(second options.SecondInstanceData) {
+	runtime.WindowUnminimise(a.ctx)
+	runtime.Show(a.ctx)
+	if page := startPage(second.Args); page != "" {
+		runtime.EventsEmit(a.ctx, "page", page)
+	}
+}
+
+func (a *App) StartPage() string { return a.page }

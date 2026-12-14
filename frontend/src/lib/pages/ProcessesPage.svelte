@@ -1,5 +1,18 @@
 <script lang="ts">
-  import { glide } from "../motion";
+  import { panel } from "../motion";
+  import Picker from "../components/Picker.svelte";
+  import Confirm from "../components/Confirm.svelte";
+  const views = [
+    { id: "types", label: "By type" },
+    { id: "groups", label: "Groups" },
+    { id: "list", label: "All processes" },
+    { id: "tree", label: "Process tree" },
+  ] as const;
+  let endButton = $state<HTMLButtonElement>();
+  let forceButton = $state<HTMLButtonElement>();
+  import { tick } from "svelte";
+  import { processRows, type ProcessRow } from "../processRows";
+  import Segments from "../components/Segments.svelte";
   import { invoke } from "../backend";
   import ProcessIcon from "../components/ProcessIcon.svelte";
   import SparkGraph from "../components/SparkGraph.svelte";
@@ -17,11 +30,28 @@
   } from "../types";
 
   type Interval = "live" | "minute" | "three";
-  type ColumnKey = "status" | "cpu" | "memory" | "disk" | "gpu" | "energy" | "pid" | "threads" | "user" | "nice" | "started" | "unit" | "connections" | "swap" | "read" | "write" | "command";
+  type ColumnKey =
+    | "status"
+    | "cpu"
+    | "memory"
+    | "disk"
+    | "gpu"
+    | "energy"
+    | "pid"
+    | "threads"
+    | "user"
+    | "nice"
+    | "started"
+    | "unit"
+    | "connections"
+    | "swap"
+    | "read"
+    | "write"
+    | "command";
   type RowNav = { id: string; group: ProcessGroup; member: ProcessInfo | null };
   type PreparedGroup = {
     group: ProcessGroup;
-    members: ProcessInfo[];
+    members: ProcessRow[];
     expanded: boolean;
     zombieCount: number;
     displayName: string;
@@ -56,9 +86,9 @@
   }: Props = $props();
 
   const intervals: { id: Interval; label: string }[] = [
-    { id: "live", label: "LIVE" },
-    { id: "minute", label: "1 MIN" },
-    { id: "three", label: "3 MIN" },
+    { id: "live", label: "Live" },
+    { id: "minute", label: "1 min" },
+    { id: "three", label: "3 min" },
   ];
 
   const columns: { id: ColumnKey; label: string; width: string; default: boolean }[] = [
@@ -91,14 +121,16 @@
   };
   const mebibyte = 1024 * 1024;
   const diskHeatCeilingMib = 50;
-  const memoryExplanation = "Memory is private memory (resident minus shared file pages), so a library counted once per process does not inflate a group; PSS is the exact proportional figure shown for the inspected process.";
+  const memoryExplanation =
+    "Memory is private memory (resident minus shared file pages), so a library counted once per process does not inflate a group; PSS is the exact proportional figure shown for the inspected process.";
   const groupDetailReason = "exact memory and counters are read per process; select a member";
 
   const categoryOrder: Category[] = ["apps", "background", "system"];
-  const categoryLabels: Record<Category, string> = { apps: "APPS", background: "BACKGROUND", system: "SYSTEM" };
+  const categoryLabels: Record<Category, string> = { apps: "Apps", background: "Background", system: "System" };
   let enabledColumns = $state<ColumnKey[]>(columns.filter((column) => column.default).map((column) => column.id));
   let query = $state("");
-  let groupByType = $state(true);
+  let view = $state<"types" | "groups" | "list" | "tree">("types");
+  let individual = $derived(view === "list" || view === "tree");
   let expanded = $state(new Set<string>());
   let collapsedSections = $state(new Set<Category>());
   let sortKey = $state<"name" | ColumnKey>("cpu");
@@ -125,79 +157,135 @@
   const formatRate = (value: number) => `${formatBytes(value)}/s`;
   const pct = (value: number) => `${Math.max(0, value).toFixed(value >= 10 ? 0 : 1)}%`;
   const clamp = (value: number) => Math.min(1, Math.max(0, value));
-  const rowId = (group: ProcessGroup, member: ProcessInfo | null) => member ? `p:${group.key}:${member.pid}:${member.startTime}` : `g:${group.key}`;
+  const rowId = (group: ProcessGroup, member: ProcessInfo | null) =>
+    member ? `p:${group.key}:${member.pid}:${member.startTime}` : `g:${group.key}`;
   const processRef = (member: ProcessInfo): ProcessRef => ({ pid: member.pid, startTime: member.startTime });
-  const sameProcess = (left: ProcessRef | null, right: ProcessInfo) => left?.pid === right.pid && left.startTime === right.startTime;
-  const leader = (group: ProcessGroup) => group.members.find((member) => member.pid === group.leaderPid) ?? group.members[0] ?? null;
+  const sameProcess = (left: ProcessRef | null, right: ProcessInfo) =>
+    left?.pid === right.pid && left.startTime === right.startTime;
+  const leader = (group: ProcessGroup) =>
+    group.members.find((member) => member.pid === group.leaderPid) ?? group.members[0] ?? null;
 
   function memberMatches(member: ProcessInfo, needle: string) {
-    return member.name.toLowerCase().includes(needle) || member.command.toLowerCase().includes(needle) ||
-      String(member.pid).includes(needle) || member.windows.some((window) => window.title.toLowerCase().includes(needle));
+    return (
+      member.name.toLowerCase().includes(needle) ||
+      member.command.toLowerCase().includes(needle) ||
+      String(member.pid).includes(needle) ||
+      member.windows.some((window) => window.title.toLowerCase().includes(needle))
+    );
   }
 
   function groupMatches(group: ProcessGroup, needle = query.trim().toLowerCase()) {
     if (!needle) return true;
-    return group.name.toLowerCase().includes(needle) || group.subtitle.toLowerCase().includes(needle) ||
-      group.unit?.toLowerCase().includes(needle) || group.windows.some((window) => window.title.toLowerCase().includes(needle)) ||
-      group.members.some((member) => memberMatches(member, needle));
+    return (
+      group.name.toLowerCase().includes(needle) ||
+      group.subtitle.toLowerCase().includes(needle) ||
+      group.unit?.toLowerCase().includes(needle) ||
+      group.windows.some((window) => window.title.toLowerCase().includes(needle)) ||
+      group.members.some((member) => memberMatches(member, needle))
+    );
   }
 
   function ownGroupMatch(group: ProcessGroup, needle: string) {
-    return group.name.toLowerCase().includes(needle) || group.subtitle.toLowerCase().includes(needle) ||
-      group.unit?.toLowerCase().includes(needle) || group.windows.some((window) => window.title.toLowerCase().includes(needle));
+    return (
+      group.name.toLowerCase().includes(needle) ||
+      group.subtitle.toLowerCase().includes(needle) ||
+      group.unit?.toLowerCase().includes(needle) ||
+      group.windows.some((window) => window.title.toLowerCase().includes(needle))
+    );
   }
 
   function groupValue(group: ProcessGroup, key: "name" | ColumnKey): string | number {
     const root = leader(group);
     switch (key) {
-      case "name": return group.name;
-      case "status": return root?.state ?? "";
-      case "cpu": return group.cpu;
-      case "memory": return group.memory;
-      case "disk": return group.diskRead === null && group.diskWrite === null ? -1 : (group.diskRead ?? 0) + (group.diskWrite ?? 0);
-      case "gpu": return group.gpu ?? -1;
-      case "energy": return group.energyScore;
-      case "pid": return group.leaderPid;
-      case "threads": return group.threads;
-      case "user": return root?.user ?? "";
-      case "nice": return root?.nice ?? 0;
-      case "started": return root?.startedAt ?? 0;
-      case "unit": return group.unit ?? "";
-      case "connections": return group.connections ?? -1;
-      case "swap": return sumMeasured(group.members.map((member) => member.swap)) ?? -1;
-      case "read": return group.diskRead ?? -1;
-      case "write": return group.diskWrite ?? -1;
-      case "command": return root?.command ?? "";
+      case "name":
+        return group.name;
+      case "status":
+        return root?.state ?? "";
+      case "cpu":
+        return group.cpu;
+      case "memory":
+        return group.memory;
+      case "disk":
+        return group.diskRead === null && group.diskWrite === null
+          ? -1
+          : (group.diskRead ?? 0) + (group.diskWrite ?? 0);
+      case "gpu":
+        return group.gpu ?? -1;
+      case "energy":
+        return group.energyScore;
+      case "pid":
+        return group.leaderPid;
+      case "threads":
+        return group.threads;
+      case "user":
+        return root?.user ?? "";
+      case "nice":
+        return root?.nice ?? 0;
+      case "started":
+        return root?.startedAt ?? 0;
+      case "unit":
+        return group.unit ?? "";
+      case "connections":
+        return group.connections ?? -1;
+      case "swap":
+        return sumMeasured(group.members.map((member) => member.swap)) ?? -1;
+      case "read":
+        return group.diskRead ?? -1;
+      case "write":
+        return group.diskWrite ?? -1;
+      case "command":
+        return root?.command ?? "";
     }
   }
 
   function memberValue(member: ProcessInfo, key: "name" | ColumnKey): string | number {
     switch (key) {
-      case "name": return member.name;
-      case "status": return member.state;
-      case "cpu": return member.cpu;
-      case "memory": return member.memory;
-      case "disk": return member.diskRead === null && member.diskWrite === null ? -1 : (member.diskRead ?? 0) + (member.diskWrite ?? 0);
-      case "gpu": return member.gpu ?? -1;
-      case "energy": return member.energyScore;
-      case "pid": return member.pid;
-      case "threads": return member.threads;
-      case "user": return member.user;
-      case "nice": return member.nice;
-      case "started": return member.startedAt;
-      case "unit": return member.unit ?? "";
-      case "connections": return member.connections ?? -1;
-      case "swap": return member.swap ?? -1;
-      case "read": return member.diskRead ?? -1;
-      case "write": return member.diskWrite ?? -1;
-      case "command": return member.command;
+      case "name":
+        return member.name;
+      case "status":
+        return member.state;
+      case "cpu":
+        return member.cpu;
+      case "memory":
+        return member.memory;
+      case "disk":
+        return member.diskRead === null && member.diskWrite === null
+          ? -1
+          : (member.diskRead ?? 0) + (member.diskWrite ?? 0);
+      case "gpu":
+        return member.gpu ?? -1;
+      case "energy":
+        return member.energyScore;
+      case "pid":
+        return member.pid;
+      case "threads":
+        return member.threads;
+      case "user":
+        return member.user;
+      case "nice":
+        return member.nice;
+      case "started":
+        return member.startedAt;
+      case "unit":
+        return member.unit ?? "";
+      case "connections":
+        return member.connections ?? -1;
+      case "swap":
+        return member.swap ?? -1;
+      case "read":
+        return member.diskRead ?? -1;
+      case "write":
+        return member.diskWrite ?? -1;
+      case "command":
+        return member.command;
     }
   }
 
   function compareValues(left: string | number, right: string | number) {
-    const result = typeof left === "number" && typeof right === "number"
-      ? left - right
-      : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" });
+    const result =
+      typeof left === "number" && typeof right === "number"
+        ? left - right
+        : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" });
     return sortDescending ? -result : result;
   }
 
@@ -205,28 +293,14 @@
     return [...groups].sort((a, b) => compareValues(groupValue(a, sortKey), groupValue(b, sortKey)));
   }
 
+  function compareMembers(a: ProcessInfo, b: ProcessInfo) {
+    return compareValues(memberValue(a, sortKey), memberValue(b, sortKey));
+  }
+
   function sortedMembers(group: ProcessGroup) {
-    const members = query.trim() && !ownGroupMatch(group, query.trim().toLowerCase())
-      ? group.members.filter((member) => memberMatches(member, query.trim().toLowerCase()))
-      : group.members;
-    const included = new Set(members.map((member) => member.pid));
-    const children = new Map<number | null, ProcessInfo[]>();
-    for (const member of members) {
-      const parent = member.parentPid !== null && included.has(member.parentPid) ? member.parentPid : null;
-      children.set(parent, [...(children.get(parent) ?? []), member]);
-    }
-    for (const siblings of children.values()) {
-      siblings.sort((a, b) => compareValues(memberValue(a, sortKey), memberValue(b, sortKey)));
-    }
-    const ordered: ProcessInfo[] = [];
-    const visit = (parent: number | null) => {
-      for (const member of children.get(parent) ?? []) {
-        ordered.push(member);
-        visit(member.pid);
-      }
-    };
-    visit(null);
-    return ordered;
+    const needle = query.trim().toLowerCase();
+    const all = !needle || ownGroupMatch(group, needle);
+    return processRows([group], true, (member) => Boolean(all || memberMatches(member, needle)), compareMembers);
   }
 
   function isExpanded(group: ProcessGroup) {
@@ -251,13 +325,15 @@
 
   function toggleExpanded(key: string) {
     const next = new Set(expanded);
-    if (next.has(key)) next.delete(key); else next.add(key);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
     expanded = next;
   }
 
   function toggleSection(category: Category) {
     const next = new Set(collapsedSections);
-    if (next.has(category)) next.delete(category); else next.add(category);
+    if (next.has(category)) next.delete(category);
+    else next.add(category);
     collapsedSections = next;
   }
 
@@ -310,11 +386,12 @@
       for (const item of items) {
         rows.push({ id: rowId(item.group, null), group: item.group, member: null });
         if (item.expanded) {
-          for (const member of item.members) rows.push({ id: rowId(item.group, member), group: item.group, member });
+          for (const { member } of item.members)
+            rows.push({ id: rowId(item.group, member), group: item.group, member });
         }
       }
     };
-    if (!groupByType) add(groups);
+    if (view === "groups") add(groups);
     else {
       for (const section of sections) {
         if (!section.collapsed) add(section.groups);
@@ -324,40 +401,56 @@
   }
 
   function selectedRowIndex() {
-    return visibleRows.findIndex((row) => row.group.key === selectedGroupKey &&
-      (row.member ? sameProcess(selectedProcess, row.member) : selectedProcess === null));
+    return visibleRows.findIndex(
+      (row) =>
+        row.group.key === selectedGroupKey &&
+        (row.member ? sameProcess(selectedProcess, row.member) : selectedProcess === null),
+    );
   }
 
   function handleKeyboard(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      if (pendingEnd) { pendingEnd = null; return; }
-      const chooser = document.querySelector<HTMLDetailsElement>(".column-chooser[open]");
-      if (chooser) { chooser.open = false; chooser.querySelector("summary")?.focus(); return; }
-    }
-    if ((event.key === "/" || ((event.ctrlKey || event.metaKey) && ["f","k"].includes(event.key.toLowerCase()))) && !(event.target instanceof HTMLInputElement)) {
+    if (event.defaultPrevented || document.querySelector("dialog[open],.l-popover[data-l-open]")) return;
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === "f" &&
+      !(event.target instanceof HTMLInputElement)
+    ) {
       event.preventDefault();
-      document.querySelector<HTMLInputElement>(".search input")?.focus();
+      document.querySelector<HTMLInputElement>(".process-tools input")?.focus();
       return;
     }
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
+    if (
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLButtonElement ||
+      event.target instanceof HTMLSelectElement
+    )
+      return;
     if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Delete"].includes(event.key)) return;
     event.preventDefault();
     const index = selectedRowIndex();
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       const delta = event.key === "ArrowUp" ? -1 : 1;
       const next = visibleRows[Math.min(visibleRows.length - 1, Math.max(0, index < 0 ? 0 : index + delta))];
-      if (next) select(next.group, next.member);
+      if (next) {
+        select(next.group, next.member);
+        void tick().then(() => document.querySelector(".process-row.selected")?.scrollIntoView({ block: "nearest" }));
+      }
       return;
     }
     const row = visibleRows[index];
     if (!row) return;
     if (event.key === "ArrowRight" && !row.member && !isExpanded(row.group)) toggleExpanded(row.group.key);
     if (event.key === "ArrowLeft") {
-      if (row.member) select(row.group, null);
+      if (row.member && individual) {
+        if (view === "tree") {
+          const parent = byProcess.find((p) => p.member.pid === row.member?.parentPid);
+          if (parent) select(parent.group, parent.member);
+        }
+      } else if (row.member) select(row.group, null);
       else if (isExpanded(row.group)) toggleExpanded(row.group.key);
     }
     if (event.key === "Enter") select(row.group, row.member);
-    if (event.key === "Delete") pendingEnd = "end";
+    if (event.key === "Delete" && !protectedProcess) pendingEnd = "end";
   }
 
   function sumMeasured(values: (number | null)[]) {
@@ -379,8 +472,12 @@
   function limitReason(column: ColumnKey) {
     if (!snapshot) return "Not measured yet.";
     const keys: Partial<Record<ColumnKey, string[]>> = {
-      disk: ["io"], read: ["io"], write: ["io"], gpu: ["gpu.process", "process"],
-      connections: ["connections", "network.processBytes"], swap: ["pss"],
+      disk: ["io"],
+      read: ["io"],
+      write: ["io"],
+      gpu: ["gpu.process", "process"],
+      connections: ["connections", "network.processBytes"],
+      swap: ["pss"],
     };
     for (const key of keys[column] ?? []) {
       if (snapshot.limits[key]) return snapshot.limits[key];
@@ -390,54 +487,99 @@
   }
 
   function columnRaw(group: ProcessGroup, member: ProcessInfo | null, column: ColumnKey): number | string | null {
-    const root = leader(group);
     if (member) {
       switch (column) {
-        case "status": return displayState(member.state);
-        case "cpu": return member.cpu;
-        case "memory": return member.memory;
-        case "disk": return member.diskRead === null && member.diskWrite === null ? null : (member.diskRead ?? 0) + (member.diskWrite ?? 0);
-        case "gpu": return member.gpu;
-        case "energy": return member.energy;
-        case "pid": return member.pid;
-        case "threads": return member.threads;
-        case "user": return member.user;
-        case "nice": return member.nice;
-        case "started": return member.startedAt || null;
-        case "unit": return member.unit;
-        case "connections": return member.connections;
-        case "swap": return member.swap;
-        case "read": return member.diskRead;
-        case "write": return member.diskWrite;
-        case "command": return member.command;
+        case "status":
+          return displayState(member.state);
+        case "cpu":
+          return member.cpu;
+        case "memory":
+          return member.memory;
+        case "disk":
+          return member.diskRead === null && member.diskWrite === null
+            ? null
+            : (member.diskRead ?? 0) + (member.diskWrite ?? 0);
+        case "gpu":
+          return member.gpu;
+        case "energy":
+          return member.energy;
+        case "pid":
+          return member.pid;
+        case "threads":
+          return member.threads;
+        case "user":
+          return member.user;
+        case "nice":
+          return member.nice;
+        case "started":
+          return member.startedAt || null;
+        case "unit":
+          return member.unit;
+        case "connections":
+          return member.connections;
+        case "swap":
+          return member.swap;
+        case "read":
+          return member.diskRead;
+        case "write":
+          return member.diskWrite;
+        case "command":
+          return member.command;
       }
     }
+    const root = leader(group);
     switch (column) {
-      case "status": return displayState(root?.state ?? "");
-      case "cpu": return group.cpu;
-      case "memory": return group.memory;
-      case "disk": return group.diskRead === null && group.diskWrite === null ? null : (group.diskRead ?? 0) + (group.diskWrite ?? 0);
-      case "gpu": return group.gpu;
-      case "energy": return group.energy;
-      case "pid": return group.leaderPid;
-      case "threads": return group.threads;
-      case "user": return root?.user ?? null;
-      case "nice": return root?.nice ?? null;
-      case "started": return root?.startedAt || null;
-      case "unit": return group.unit;
-      case "connections": return group.connections;
-      case "swap": return sumMeasured(group.members.map((item) => item.swap));
-      case "read": return group.diskRead;
-      case "write": return group.diskWrite;
-      case "command": return root?.command ?? null;
+      case "status":
+        return displayState(root?.state ?? "");
+      case "cpu":
+        return group.cpu;
+      case "memory":
+        return group.memory;
+      case "disk":
+        return group.diskRead === null && group.diskWrite === null
+          ? null
+          : (group.diskRead ?? 0) + (group.diskWrite ?? 0);
+      case "gpu":
+        return group.gpu;
+      case "energy":
+        return group.energy;
+      case "pid":
+        return group.leaderPid;
+      case "threads":
+        return group.threads;
+      case "user":
+        return root?.user ?? null;
+      case "nice":
+        return root?.nice ?? null;
+      case "started":
+        return root?.startedAt || null;
+      case "unit":
+        return group.unit;
+      case "connections":
+        return group.connections;
+      case "swap":
+        return sumMeasured(group.members.map((item) => item.swap));
+      case "read":
+        return group.diskRead;
+      case "write":
+        return group.diskWrite;
+      case "command":
+        return root?.command ?? null;
     }
   }
 
   function columnText(column: ColumnKey, value: number | string | null) {
     if (value === null || value === "") return "—";
     if (column === "cpu" || column === "gpu") return pct(Number(value));
-    if (["memory", "disk", "swap", "read", "write"].includes(column)) return column === "memory" || column === "swap" ? formatBytes(Number(value)) : formatRate(Number(value));
-    if (column === "started") return new Date(Number(value) * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    if (["memory", "disk", "swap", "read", "write"].includes(column))
+      return column === "memory" || column === "swap" ? formatBytes(Number(value)) : formatRate(Number(value));
+    if (column === "started")
+      return new Date(Number(value) * 1000).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     if (column === "energy") return String(value).replace("-", " ");
     return String(value);
   }
@@ -457,7 +599,8 @@
   function headerTotal(column: ColumnKey) {
     if (!snapshot) return "";
     if (column === "cpu") return pct(snapshot.cpu.usage);
-    if (column === "memory") return pct(snapshot.memory.total ? snapshot.memory.used / snapshot.memory.total * 100 : 0);
+    if (column === "memory")
+      return pct(snapshot.memory.total ? (snapshot.memory.used / snapshot.memory.total) * 100 : 0);
     if (column === "disk") return pct(Math.max(0, ...snapshot.disks.map((disk) => disk.activePercent)));
     if (column === "gpu") {
       const values = snapshot.gpus.map((gpu) => gpu.usage).filter((value): value is number => value !== null);
@@ -471,9 +614,10 @@
   }
 
   async function confirmEnd() {
-    if (!selectedGroup || !pendingEnd || busy) return;
+    if (!selectedGroup || (selectedProcess && !selectedMember) || !pendingEnd || busy) return;
     busy = true;
     const force = pendingEnd === "force";
+    pendingEnd = null;
     try {
       if (selectedMember) {
         const args: EndProcessArgs = { ...processRef(selectedMember), force };
@@ -482,7 +626,6 @@
         await invoke("end_group", { key: selectedGroup.key, force });
       }
       actionMessage = force ? "Force stop sent." : "End request sent.";
-      pendingEnd = null;
     } catch (cause) {
       onError(String(cause));
     } finally {
@@ -491,14 +634,16 @@
   }
 
   async function signal(action: "suspend" | "resume") {
-    if (!selectedGroup || busy) return;
+    if (!selectedGroup || (selectedProcess && !selectedMember) || busy) return;
     busy = true;
     try {
       const targets = selectedMember ? [selectedMember] : selectedGroup.members;
-      await Promise.all(targets.map((member) => {
-        const args: SignalProcessArgs = { ...processRef(member), action };
-        return invoke("signal_process", args);
-      }));
+      await Promise.all(
+        targets.map((member) => {
+          const args: SignalProcessArgs = { ...processRef(member), action };
+          return invoke("signal_process", args);
+        }),
+      );
       actionMessage = action === "suspend" ? "Suspend sent." : "Resume sent.";
     } catch (cause) {
       onError(String(cause));
@@ -508,15 +653,17 @@
   }
 
   async function setNice(next: number) {
-    if (!selectedGroup || busy) return;
+    if (!selectedGroup || (selectedProcess && !selectedMember) || busy) return;
     const value = Math.min(19, Math.max(-20, next));
     busy = true;
     try {
       const targets = selectedMember ? [selectedMember] : selectedGroup.members;
-      await Promise.all(targets.map((member) => {
-        const args: SetPriorityArgs = { ...processRef(member), nice: value };
-        return invoke("set_priority", args);
-      }));
+      await Promise.all(
+        targets.map((member) => {
+          const args: SetPriorityArgs = { ...processRef(member), nice: value };
+          return invoke("set_priority", args);
+        }),
+      );
       priorityNice = value;
       actionMessage = "Priority updated.";
     } catch (cause) {
@@ -561,34 +708,72 @@
 
   let visibleColumns = $derived(columns.filter((column) => enabledColumns.includes(column.id)));
   let gridTemplate = $derived(`minmax(220px, 1fr) ${visibleColumns.map((column) => column.width).join(" ")}`);
-  let tableMinWidth = $derived(220 + visibleColumns.reduce((total, column) => total + Number.parseInt(column.width, 10), 0));
+  let tableMinWidth = $derived(
+    220 + visibleColumns.reduce((total, column) => total + Number.parseInt(column.width, 10), 0),
+  );
   let filteredGroups = $derived((snapshot?.groups ?? []).filter((group) => groupMatches(group)));
-  let preparedGroups = $derived.by((): PreparedGroup[] => sortedGroups(filteredGroups).map((group) => ({
-    group,
-    members: sortedMembers(group),
-    expanded: isExpanded(group),
-    zombieCount: group.members.filter((member) => member.state === "zombie").length,
-    displayName: displayGroupName(group),
-    subtitle: displayGroupSubtitle(group),
-  })));
-  let sections = $derived.by((): ProcessSection[] => categoryOrder.map((category) => ({
-    category,
-    label: categoryLabels[category],
-    groups: preparedGroups.filter((item) => item.group.category === category),
-    collapsed: collapsedSections.has(category) && !query.trim(),
-  })));
-  let visibleRows = $derived(buildVisibleRows(preparedGroups, sections));
-  let selectedGroup = $derived(selectedGroupKey ? (snapshot?.groups.find((group) => group.key === selectedGroupKey) ?? null) : null);
-  let selectedMember = $derived(selectedGroup && selectedProcess
-    ? (selectedGroup.members.find((member) => sameProcess(selectedProcess, member)) ?? null)
-    : null);
+  let preparedGroups = $derived.by((): PreparedGroup[] =>
+    sortedGroups(filteredGroups).map((group) => ({
+      group,
+      members: isExpanded(group) ? sortedMembers(group) : [],
+      expanded: isExpanded(group),
+      zombieCount: group.members.filter((member) => member.state === "zombie").length,
+      displayName: displayGroupName(group),
+      subtitle: displayGroupSubtitle(group),
+    })),
+  );
+  let sections = $derived.by((): ProcessSection[] =>
+    categoryOrder.map((category) => ({
+      category,
+      label: categoryLabels[category],
+      groups: preparedGroups.filter((item) => item.group.category === category),
+      collapsed: collapsedSections.has(category) && !query.trim(),
+    })),
+  );
+  let byProcess = $derived.by(() => {
+    const needle = query.trim().toLowerCase();
+    return processRows(
+      snapshot?.groups ?? [],
+      view === "tree",
+      (member) => !needle || memberMatches(member, needle),
+      compareMembers,
+    );
+  });
+  let visibleRows: RowNav[] = $derived(
+    individual
+      ? byProcess.map(({ group, member }) => ({ id: rowId(group, member), group, member }))
+      : buildVisibleRows(preparedGroups, sections),
+  );
+  let selectedGroup = $derived(
+    selectedGroupKey ? (snapshot?.groups.find((group) => group.key === selectedGroupKey) ?? null) : null,
+  );
+  $effect(() => {
+    if (
+      snapshot &&
+      selectedGroupKey &&
+      (!selectedGroup || (selectedProcess && !selectedGroup.members.some((m) => sameProcess(selectedProcess, m))))
+    )
+      onSelectionChange(null, null);
+  });
+  let selectedMember = $derived(
+    selectedGroup && selectedProcess
+      ? (selectedGroup.members.find((member) => sameProcess(selectedProcess, member)) ?? null)
+      : null,
+  );
   let selectedPid = $derived(selectedMember?.pid ?? null);
   let selectedStartTime = $derived(selectedMember?.startTime ?? null);
-  let detailIsCurrent = $derived(processDetail !== null &&
-    processDetail.pid === selectedPid && processDetail.startTime === selectedStartTime);
-  let inspectedProcess = $derived(selectedMember
-    ? (detailIsCurrent ? { ...selectedMember, ...processDetail! } : selectedMember)
-    : (selectedGroup ? leader(selectedGroup) : null));
+  let detailIsCurrent = $derived(
+    processDetail !== null && processDetail.pid === selectedPid && processDetail.startTime === selectedStartTime,
+  );
+  let inspectedProcess = $derived(
+    selectedMember
+      ? detailIsCurrent
+        ? { ...selectedMember, ...processDetail! }
+        : selectedMember
+      : selectedGroup && !selectedProcess
+        ? leader(selectedGroup)
+        : null,
+  );
   let selectedIdentity = $derived(inspectedProcess ? `${inspectedProcess.pid}:${inspectedProcess.startTime}` : "");
   let inspectorHistory = $derived(selectedMember ? history.selectedProcess : history.selectedGroup);
   let listMemory = $derived(selectedGroup ? (selectedMember ? selectedMember.memory : selectedGroup.memory) : 0);
@@ -598,17 +783,30 @@
   let inspectorFile = $derived(detailIsCurrent ? processDetail!.rssFile : null);
   let inspectorShared = $derived(detailIsCurrent ? processDetail!.rssShmem : null);
   let inspectorSwap = $derived(detailIsCurrent ? processDetail!.swap : null);
-  let inspectorDiskRead = $derived(selectedGroup ? (selectedMember ? selectedMember.diskRead : selectedGroup.diskRead) : null);
-  let inspectorDiskWrite = $derived(selectedGroup ? (selectedMember ? selectedMember.diskWrite : selectedGroup.diskWrite) : null);
+  let inspectorDiskRead = $derived(
+    selectedGroup ? (selectedMember ? selectedMember.diskRead : selectedGroup.diskRead) : null,
+  );
+  let inspectorDiskWrite = $derived(
+    selectedGroup ? (selectedMember ? selectedMember.diskWrite : selectedGroup.diskWrite) : null,
+  );
   let inspectorGpu = $derived(selectedGroup ? (selectedMember ? selectedMember.gpu : selectedGroup.gpu) : null);
   let inspectorFds = $derived(detailIsCurrent ? processDetail!.fds : null);
   let inspectorCtxSwitches = $derived(detailIsCurrent ? processDetail!.ctxSwitches : null);
   let inspectorOomScore = $derived(detailIsCurrent ? processDetail!.oomScore : null);
-  let compositionTotal = $derived((inspectorAnon ?? 0) + (inspectorFile ?? 0) + (inspectorShared ?? 0) + (inspectorSwap ?? 0));
-  let inspectorWindows = $derived(selectedMember ? selectedMember.windows : selectedGroup?.windows ?? []);
-  let isSuspended = $derived(selectedMember
-    ? selectedMember.state === "stopped"
-    : selectedGroup ? leader(selectedGroup)?.state === "stopped" : false);
+  let compositionTotal = $derived(
+    (inspectorAnon ?? 0) + (inspectorFile ?? 0) + (inspectorShared ?? 0) + (inspectorSwap ?? 0),
+  );
+  let inspectorWindows = $derived(selectedMember ? selectedMember.windows : (selectedGroup?.windows ?? []));
+  let protectedProcess = $derived(
+    selectedMember !== null && (selectedMember.pid <= 1 || selectedMember.pid === snapshot?.selfPid),
+  );
+  let isSuspended = $derived(
+    selectedMember
+      ? selectedMember.state === "stopped"
+      : selectedGroup
+        ? leader(selectedGroup)?.state === "stopped"
+        : false,
+  );
 
   $effect(() => {
     const pid = selectedPid;
@@ -654,89 +852,192 @@
   <div class="page-head processes-head">
     <div class="title-block">
       <h1>Processes</h1>
-      <div class="page-specs"><span>{filteredGroups.length} groups</span><span>{snapshot?.processCount ?? "—"} processes</span><span>{snapshot?.windowsSource === "shell" ? "Windows linked" : "Window data unavailable"}</span></div>
+      <div class="page-specs">
+        <span>{individual ? byProcess.length + " shown" : filteredGroups.length + " groups"}</span><span>
+          {snapshot?.processCount ?? "—"} processes
+        </span><span>{snapshot?.windowsSource === "shell" ? "Windows linked" : "Window data unavailable"}</span>
+      </div>
     </div>
   </div>
-
 
   <div class="process-toolbar">
     <div class="head-actions process-tools">
-      <label class="search"><span>⌕</span><input aria-label="Search processes" bind:value={query} placeholder="Search name, command, PID or window" /></label>
-      <label class="group-toggle"><input type="checkbox" bind:checked={groupByType} /><span>Group by type</span></label>
-      <details class="column-chooser">
-        <summary aria-label="Choose columns">Columns <span aria-hidden="true">⌄</span></summary>
-        <div class="column-menu">
-          <strong>Columns</strong>
-          {#each columns as column (column.id)}
-            <label><input type="checkbox" checked={enabledColumns.includes(column.id)} onchange={() => toggleColumn(column.id)} /><span>{column.label}</span></label>
-          {/each}
-        </div>
-      </details>
+      <label class="l-search l-cut">
+        <span class="l-glyph" aria-hidden="true">search</span><input
+          class="l-text-field"
+          aria-label="Search processes"
+          bind:value={query}
+          placeholder="Search name, command, PID or window"
+        />
+      </label>
+      <Picker
+        label="Process view"
+        choices={views}
+        value={view}
+        choose={(id) => {
+          view = id;
+          pendingEnd = null;
+          onSelectionChange(null, null);
+        }}
+      />
+      <Picker label="Columns" choices={columns} checked={enabledColumns} choose={toggleColumn} />
     </div>
-    <div class="refresh-control"><span>Sampling</span><div class="interval-switch" use:glide={"button.active"} role="group" aria-label="Refresh interval">
-          {#each intervals as option (option.id)}
-            <button aria-pressed={interval === option.id} class:active={interval === option.id} onclick={() => onIntervalChange(option.id)}>{option.label}</button>
-          {/each}
-        </div></div>
+    <div class="refresh-control">
+      <span>Sampling</span><Segments
+        label="Refresh interval"
+        choices={intervals}
+        value={interval}
+        choose={onIntervalChange}
+      />
+    </div>
   </div>
 
-  <div class="process-workspace" class:inspecting={selectedGroup !== null}>
+  <div class="process-workspace">
     <div class="l-cut process-table-shell">
       <div class="process-scroll">
         <div class="process-table" style={`--process-grid:${gridTemplate};--process-min:${tableMinWidth}px`}>
           <div class="process-header process-data-grid">
-            <button class="name-column" onclick={() => sortBy("name")}><span></span><b>Name</b><i>{sortKey === "name" ? (sortDescending ? "↓" : "↑") : ""}</i></button>
+            <button class="name-column" onclick={() => sortBy("name")}>
+              <span></span><b>Name</b><i>{sortKey === "name" ? (sortDescending ? "↓" : "↑") : ""}</i>
+            </button>
             {#each visibleColumns as column (column.id)}
-              <button onclick={() => sortBy(column.id)} title={column.id === "memory" ? memoryExplanation : undefined}>
-                <span>{headerTotal(column.id)}</span><b>{column.label}</b><i>{sortKey === column.id ? (sortDescending ? "↓" : "↑") : ""}</i>
+              <button
+                onclick={() => sortBy(column.id)}
+                data-peek={column.id === "memory" ? memoryExplanation : undefined}
+              >
+                <span>{headerTotal(column.id)}</span><b>{column.label}</b><i>
+                  {sortKey === column.id ? (sortDescending ? "↓" : "↑") : ""}
+                </i>
               </button>
             {/each}
           </div>
 
+          {#snippet memberRow(group: ProcessGroup, member: ProcessInfo, depth: number)}
+            <div
+              class="process-row process-data-grid member-row"
+              role="button"
+              tabindex="-1"
+              class:selected={selectedGroupKey === group.key && sameProcess(selectedProcess, member)}
+              onclick={() => select(group, member)}
+              onkeydown={(event) => {
+                if (event.key === "Enter" || event.key === " ") select(group, member);
+              }}
+              data-peek={member.command || member.name}
+            >
+              <div class="process-identity member-identity" style:padding-left={12 + Math.min(depth, 8) * 14 + "px"}>
+                <span class="tree-elbow" aria-hidden="true">{depth ? "└" : ""}</span><span class="member-dot"></span>
+                <span class="process-name">
+                  <b><span class="subtitle-text">{member.name}</span></b><small>
+                    {#if member.windows[0]}<em class="l-cut window-chip">
+                        {member.windows[0].title}
+                      </em>{:else}<span class="subtitle-text">{member.command || `PID ${member.pid}`}</span>{/if}
+                  </small>
+                </span>
+              </div>
+              {#each visibleColumns as column (column.id)}
+                {@const value = columnRaw(group, member, column.id)}
+                <span
+                  class:metric-cell={heatColumns.has(column.id)}
+                  class="process-cell"
+                  class:status-cell={column.id === "status"}
+                  style={`--heat:${cellHeat(group, member, column.id)}`}
+                  data-peek={value === null ? limitReason(column.id) : ""}
+                >
+                  {#if column.id === "status"}{#if value}<span
+                        class="l-cut status-badge"
+                        class:danger={value === "Zombie"}
+                      >
+                        {value}
+                      </span>{/if}{:else}{columnText(column.id, value)}{/if}
+                </span>
+              {/each}
+            </div>
+          {/snippet}
+
           {#snippet groupRows(items: PreparedGroup[])}
             {#each items as item (item.group.key)}
               {@const group = item.group}
-              <div class="process-row process-data-grid group-row" role="button" tabindex="-1" class:selected={selectedGroupKey === group.key && selectedProcess === null} onclick={() => select(group, null)} onkeydown={(event) => { if (event.key === "Enter" || event.key === " ") select(group, null); }} title={item.subtitle}>
+              <div
+                class="process-row process-data-grid group-row"
+                role="button"
+                tabindex="-1"
+                class:selected={selectedGroupKey === group.key && selectedProcess === null}
+                onclick={() => select(group, null)}
+                onkeydown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") select(group, null);
+                }}
+                data-peek={item.subtitle}
+              >
                 <div class="process-identity group-identity">
-                  <button class="row-caret" class:open={item.expanded} onclick={(event) => { event.stopPropagation(); toggleExpanded(group.key); }} aria-label={item.expanded ? "Collapse group" : "Expand group"}>›</button>
+                  <button
+                    class="row-caret"
+                    class:open={item.expanded}
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      toggleExpanded(group.key);
+                    }}
+                    aria-label={item.expanded ? "Collapse group" : "Expand group"}
+                  >
+                    <span class="ornament">›</span><span class="l-glyph plain" aria-hidden="true">chevron_right</span>
+                  </button>
                   <ProcessIcon iconKey={group.iconKey} name={item.displayName} kind={groupKind(group)} />
-                  <button type="button" class="process-name group-name-button" onclick={(event) => handleGroupNameClick(event, group)} ondblclick={(event) => handleGroupNameDoubleClick(event, group)}>
-                    <b>{item.displayName}{#if group.members.length > 1}<em class="count-chip">{group.members.length}</em>{/if}</b>
-                    <small><span class="subtitle-text">{item.subtitle}</span>{#if item.zombieCount}<em class="zombie-chip">{item.zombieCount} zombie{item.zombieCount === 1 ? "" : "s"}</em>{/if}</small>
+                  <button
+                    type="button"
+                    class="process-name group-name-button"
+                    onclick={(event) => handleGroupNameClick(event, group)}
+                    ondblclick={(event) => handleGroupNameDoubleClick(event, group)}
+                  >
+                    <b>
+                      <span class="subtitle-text">{item.displayName}</span>{#if group.members.length > 1}<em class="l-cut count-chip">
+                          {group.members.length}
+                        </em>{/if}
+                    </b>
+                    <small>
+                      <span class="subtitle-text">{item.subtitle}</span>{#if item.zombieCount}<em
+                          class="l-cut zombie-chip"
+                        >
+                          {item.zombieCount} zombie{item.zombieCount === 1 ? "" : "s"}
+                        </em>{/if}
+                    </small>
                   </button>
                 </div>
                 {#each visibleColumns as column (column.id)}
                   {@const value = columnRaw(group, null, column.id)}
-                  <span class:metric-cell={heatColumns.has(column.id)} class="process-cell" class:status-cell={column.id === "status"} style={`--heat:${cellHeat(group, null, column.id)}`} title={value === null ? limitReason(column.id) : ""}>
-                    {#if column.id === "status"}{#if value}<span class="status-badge">{value}</span>{/if}{:else}{columnText(column.id, value)}{/if}
+                  <span
+                    class:metric-cell={heatColumns.has(column.id)}
+                    class="process-cell"
+                    class:status-cell={column.id === "status"}
+                    style={`--heat:${cellHeat(group, null, column.id)}`}
+                    data-peek={value === null ? limitReason(column.id) : ""}
+                  >
+                    {#if column.id === "status"}{#if value}<span class="l-cut status-badge">
+                          {value}
+                        </span>{/if}{:else}{columnText(column.id, value)}{/if}
                   </span>
                 {/each}
               </div>
               {#if item.expanded}
-                {#each item.members as member (member.pid + ":" + member.startTime)}
-                  <div class="process-row process-data-grid member-row" role="button" tabindex="-1" class:selected={selectedGroupKey === group.key && sameProcess(selectedProcess, member)} onclick={() => select(group, member)} onkeydown={(event) => { if (event.key === "Enter" || event.key === " ") select(group, member); }} title={member.command || member.name}>
-                    <div class="process-identity member-identity">
-                      <span class="tree-elbow">└</span><span class="member-dot"></span>
-                      <span class="process-name"><b>{member.name}</b><small>{#if member.windows[0]}<em class="window-chip">{member.windows[0].title}</em>{:else}{member.command || `PID ${member.pid}`}{/if}</small></span>
-                    </div>
-                    {#each visibleColumns as column (column.id)}
-                      {@const value = columnRaw(group, member, column.id)}
-                      <span class:metric-cell={heatColumns.has(column.id)} class="process-cell" class:status-cell={column.id === "status"} style={`--heat:${cellHeat(group, member, column.id)}`} title={value === null ? limitReason(column.id) : ""}>
-                        {#if column.id === "status"}{#if value}<span class="status-badge" class:danger={value === "Zombie"}>{value}</span>{/if}{:else}{columnText(column.id, value)}{/if}
-                      </span>
-                    {/each}
-                  </div>
+                {#each item.members as row (rowId(row.group, row.member))}
+                  {@render memberRow(row.group, row.member, row.depth + 1)}
                 {/each}
               {/if}
             {/each}
           {/snippet}
 
-          {#if groupByType}
+          {#if individual}
+            {#each byProcess as row (rowId(row.group, row.member))}
+              {@render memberRow(row.group, row.member, row.depth)}
+            {/each}
+          {:else if view === "types"}
             {#each sections as section (section.category)}
               <div class="process-section">
-                <button class="section-header" onclick={() => toggleSection(section.category)} onkeydown={(event) => handleSectionKey(event, section.category)}>
-                  <span class="section-caret" class:closed={section.collapsed}>⌄</span>
-                  <strong>{section.label}</strong><i></i><span>{String(section.groups.length).padStart(2, "0")}</span>
+                <button
+                  class="section-header"
+                  onclick={() => toggleSection(section.category)}
+                  onkeydown={(event) => handleSectionKey(event, section.category)}
+                >
+                  <span class="section-caret" class:closed={section.collapsed}><span class="ornament">⌄</span><span class="l-glyph plain" aria-hidden="true">expand_more</span></span>
+                  <strong>{section.label}</strong><i></i><span>{#if section.groups.length < 10}<span class="ornament">0</span>{/if}{section.groups.length}</span>
                 </button>
                 {#if !section.collapsed}
                   {@render groupRows(section.groups)}
@@ -747,102 +1048,274 @@
             {@render groupRows(preparedGroups)}
           {/if}
 
-          {#if filteredGroups.length === 0}
-            <div class="process-empty"><strong>No matching processes</strong><span>Try another name, command, PID or window title.</span></div>
+          {#if individual ? byProcess.length === 0 : filteredGroups.length === 0}
+            <div class="process-empty">
+              <strong>No matching processes</strong><span>Try another name, command, PID or window title.</span>
+            </div>
           {/if}
         </div>
       </div>
     </div>
 
-    <aside class="l-cut process-inspector" class:open={selectedGroup !== null}>
-      {#if selectedGroup && inspectedProcess}
+    {#if selectedGroup && inspectedProcess}
+      <aside class="l-cut process-inspector" transition:panel>
         <div class="inspector-scroll">
           <div class="inspector-head inspector-identity">
-            <ProcessIcon iconKey={selectedGroup.iconKey} name={selectedGroup.name} kind={groupKind(selectedGroup)} size="large" />
-            <div><span>{selectedMember ? "PROCESS" : selectedGroup.category.toUpperCase()}</span><strong>{selectedMember?.name ?? selectedGroup.name}</strong><small>PID {inspectedProcess.pid} · {selectedMember ? "member" : `${selectedGroup.members.length} process${selectedGroup.members.length === 1 ? "" : "es"}`}</small></div>
-            <button class="inspector-close" onclick={() => onSelectionChange(null, null)} aria-label="Close inspector">×</button>
+            <ProcessIcon
+              iconKey={selectedGroup.iconKey}
+              name={selectedGroup.name}
+              kind={groupKind(selectedGroup)}
+              size="large"
+            />
+            <div>
+              <span>{selectedMember ? "Process" : categoryLabels[selectedGroup.category]}</span><strong>
+                {selectedMember?.name ?? selectedGroup.name}
+              </strong><small>
+                PID {inspectedProcess.pid} · {selectedMember
+                  ? "member"
+                  : `${selectedGroup.members.length} process${selectedGroup.members.length === 1 ? "" : "es"}`}
+              </small>
+            </div>
+            <button
+              class="inspector-close l-icon-plaque l-quiet l-small"
+              data-back
+              onclick={() => onSelectionChange(null, null)}
+              aria-label="Close inspector"
+            >
+              <span class="l-glyph" aria-hidden="true">close</span>
+            </button>
           </div>
 
           <div class="inspector-graph">
-            <div class="inspector-graph-head"><span>CPU / 60 SAMPLES</span><strong>{pct(selectedMember?.cpu ?? selectedGroup.cpu)}</strong></div>
+            <div class="inspector-graph-head">
+              <span>CPU / 60 samples</span><strong>{pct(selectedMember?.cpu ?? selectedGroup.cpu)}</strong>
+            </div>
             <SparkGraph values={inspectorHistory} label="Selected process CPU history" />
           </div>
 
           <div class="inspector-share">
             <div class="inspector-graph-head">
-              <span>MEMORY COMPOSITION</span>
-              <strong>{formatBytes(inspectorMemory)}{#if snapshot?.memory.total}<small> of {formatBytes(snapshot.memory.total)}</small>{/if}</strong>
+              <span>Memory composition</span>
+              <strong>
+                {formatBytes(inspectorMemory)}{#if snapshot?.memory.total}<small>
+                    &nbsp;of {formatBytes(snapshot.memory.total)}
+                  </small>{/if}
+              </strong>
             </div>
-            <div class="memory-composition" title={detailIsCurrent ? "Anonymous / file / shared / swap" : "Private memory / total memory"}>
+            <div
+              class="memory-composition"
+              data-peek={detailIsCurrent ? "Anonymous / file / shared / swap" : "Private memory / total memory"}
+            >
               {#if detailIsCurrent}
-                <i class="anon" style={`--share:${(inspectorAnon ?? 0) / Math.max(1, compositionTotal) * 100}%`}></i>
-                <i class="file" style={`--share:${(inspectorFile ?? 0) / Math.max(1, compositionTotal) * 100}%`}></i>
-                <i class="shared" style={`--share:${(inspectorShared ?? 0) / Math.max(1, compositionTotal) * 100}%`}></i>
-                <i class="swap" style={`--share:${(inspectorSwap ?? 0) / Math.max(1, compositionTotal) * 100}%`}></i>
+                <i class="anon" style={`--share:${((inspectorAnon ?? 0) / Math.max(1, compositionTotal)) * 100}%`}></i>
+                <i class="file" style={`--share:${((inspectorFile ?? 0) / Math.max(1, compositionTotal)) * 100}%`}></i>
+                <i class="shared" style={`--share:${((inspectorShared ?? 0) / Math.max(1, compositionTotal)) * 100}%`}
+                ></i>
+                <i class="swap" style={`--share:${((inspectorSwap ?? 0) / Math.max(1, compositionTotal)) * 100}%`}></i>
               {:else}
-                <i class="private" style={`--share:${clamp(inspectorMemory / Math.max(1, snapshot?.memory.total ?? 0)) * 100}%`}></i>
+                <i
+                  class="private"
+                  style={`--share:${clamp(inspectorMemory / Math.max(1, snapshot?.memory.total ?? 0)) * 100}%`}
+                ></i>
               {/if}
             </div>
-            <div class="memory-detail-grid">
-              <div><span>PSS</span><strong title={inspectorPss === null ? detailReason("pss") : ""}>{inspectorPss === null ? "—" : formatBytes(inspectorPss)}</strong></div>
-              <div><span>ANON</span><strong title={inspectorAnon === null ? detailReason("pss") : ""}>{inspectorAnon === null ? "—" : formatBytes(inspectorAnon)}</strong></div>
-              <div><span>FILE</span><strong title={inspectorFile === null ? detailReason("pss") : ""}>{inspectorFile === null ? "—" : formatBytes(inspectorFile)}</strong></div>
-              <div><span>SHARED</span><strong title={inspectorShared === null ? detailReason("pss") : ""}>{inspectorShared === null ? "—" : formatBytes(inspectorShared)}</strong></div>
-              <div><span>SWAP</span><strong title={inspectorSwap === null ? detailReason("pss") : ""}>{inspectorSwap === null ? "—" : formatBytes(inspectorSwap)}</strong></div>
+            <div class="l-cut memory-detail-grid">
+              <div>
+                <span>PSS</span><strong data-peek={inspectorPss === null ? detailReason("pss") : ""}>
+                  {inspectorPss === null ? "—" : formatBytes(inspectorPss)}
+                </strong>
+              </div>
+              <div>
+                <span>Anon</span><strong data-peek={inspectorAnon === null ? detailReason("pss") : ""}>
+                  {inspectorAnon === null ? "—" : formatBytes(inspectorAnon)}
+                </strong>
+              </div>
+              <div>
+                <span>File</span><strong data-peek={inspectorFile === null ? detailReason("pss") : ""}>
+                  {inspectorFile === null ? "—" : formatBytes(inspectorFile)}
+                </strong>
+              </div>
+              <div>
+                <span>Shared</span><strong data-peek={inspectorShared === null ? detailReason("pss") : ""}>
+                  {inspectorShared === null ? "—" : formatBytes(inspectorShared)}
+                </strong>
+              </div>
+              <div>
+                <span>Swap</span><strong data-peek={inspectorSwap === null ? detailReason("pss") : ""}>
+                  {inspectorSwap === null ? "—" : formatBytes(inspectorSwap)}
+                </strong>
+              </div>
             </div>
             <small>{memoryExplanation}</small>
           </div>
 
-          <div class="inspector-metrics">
-            <div><span>READ</span><strong title={inspectorDiskRead === null ? limitReason("read") : ""}>{inspectorDiskRead === null ? "—" : formatRate(inspectorDiskRead)}</strong><small>disk throughput</small></div>
-            <div><span>WRITE</span><strong title={inspectorDiskWrite === null ? limitReason("write") : ""}>{inspectorDiskWrite === null ? "—" : formatRate(inspectorDiskWrite)}</strong><small>disk throughput</small></div>
-            <div><span>GPU</span><strong title={inspectorGpu === null ? limitReason("gpu") : ""}>{inspectorGpu === null ? "—" : pct(inspectorGpu)}</strong><small>engine time</small></div>
-            <div><span>ENERGY</span><strong>{(selectedMember ? selectedMember.energy : selectedGroup.energy).replace("-", " ")}</strong><small>estimated impact</small></div>
+          <div class="l-cut inspector-metrics">
+            <div>
+              <span>Read</span><strong data-peek={inspectorDiskRead === null ? limitReason("read") : ""}>
+                {inspectorDiskRead === null ? "—" : formatRate(inspectorDiskRead)}
+              </strong><small>disk throughput</small>
+            </div>
+            <div>
+              <span>Write</span><strong data-peek={inspectorDiskWrite === null ? limitReason("write") : ""}>
+                {inspectorDiskWrite === null ? "—" : formatRate(inspectorDiskWrite)}
+              </strong><small>disk throughput</small>
+            </div>
+            <div>
+              <span>GPU</span><strong data-peek={inspectorGpu === null ? limitReason("gpu") : ""}>
+                {inspectorGpu === null ? "—" : pct(inspectorGpu)}
+              </strong><small>engine time</small>
+            </div>
+            <div>
+              <span>Energy</span><strong>
+                {(selectedMember ? selectedMember.energy : selectedGroup.energy).replace("-", " ")}
+              </strong><small>estimated impact</small>
+            </div>
           </div>
 
           <div class="inspector-registry identity-registry">
-            <div><span>USER</span><strong>{inspectedProcess.user}</strong></div>
-            <div><span>STARTED</span><strong>{inspectedProcess.startedAt ? new Date(inspectedProcess.startedAt * 1000).toLocaleString() : "—"}</strong></div>
-            <div><span>UPTIME</span><strong>{inspectedProcess.startedAt ? formatUptime(inspectedProcess.startedAt) : "—"}</strong></div>
-            <div><span>UNIT</span><strong title={inspectedProcess.unit ?? "No systemd unit"}>{inspectedProcess.unit ?? "—"}</strong></div>
-            <div class="wide"><span>EXECUTABLE</span><code>{inspectedProcess.exe ?? "—"}</code></div>
-            <div class="wide"><span>WORKING DIRECTORY</span><code>{inspectedProcess.cwd ?? "—"}</code></div>
-            <div class="wide"><span>COMMAND</span><code>{inspectedProcess.command || "—"}</code></div>
+            <div><span>User</span><strong>{inspectedProcess.user}</strong></div>
+            <div>
+              <span>Started</span><strong>
+                {inspectedProcess.startedAt ? new Date(inspectedProcess.startedAt * 1000).toLocaleString() : "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Uptime</span><strong>
+                {inspectedProcess.startedAt ? formatUptime(inspectedProcess.startedAt) : "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Unit</span><strong data-peek={inspectedProcess.unit ?? "No systemd unit"}>
+                {inspectedProcess.unit ?? "—"}
+              </strong>
+            </div>
+            <div class="wide"><span>Executable</span><code>{inspectedProcess.exe ?? "—"}</code></div>
+            <div class="wide"><span>Working directory</span><code>{inspectedProcess.cwd ?? "—"}</code></div>
+            <div class="wide"><span>Command</span><code>{inspectedProcess.command || "—"}</code></div>
           </div>
 
-          <div class="counter-grid">
-            <div><span>THREADS</span><strong>{selectedMember ? selectedMember.threads : selectedGroup.threads}</strong></div>
-            <div><span>OPEN FILES</span><strong title={inspectorFds === null ? detailReason("fds") : ""}>{inspectorFds ?? "—"}</strong></div>
-            <div><span>CONTEXT SWITCHES</span><strong title={inspectorCtxSwitches === null ? detailReason("ctxSwitches") : ""}>{inspectorCtxSwitches ?? "—"}</strong></div>
-            <div><span>OOM SCORE</span><strong title={inspectorOomScore === null ? detailReason("oomScore") : ""}>{inspectorOomScore ?? "—"}</strong></div>
-            <div><span>NICE / PRIORITY</span><strong>{inspectedProcess.nice} / {inspectedProcess.priority}</strong></div>
-            <div><span>LAST CPU</span><strong>{inspectedProcess.lastCpu ?? "—"}</strong></div>
+          <div class="l-cut counter-grid">
+            <div>
+              <span>Threads</span><strong>{selectedMember ? selectedMember.threads : selectedGroup.threads}</strong>
+            </div>
+            <div>
+              <span>Open files</span><strong data-peek={inspectorFds === null ? detailReason("fds") : ""}>
+                {inspectorFds ?? "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Context switches</span><strong
+                data-peek={inspectorCtxSwitches === null ? detailReason("ctxSwitches") : ""}
+              >
+                {inspectorCtxSwitches ?? "—"}
+              </strong>
+            </div>
+            <div>
+              <span>OOM score</span><strong data-peek={inspectorOomScore === null ? detailReason("oomScore") : ""}>
+                {inspectorOomScore ?? "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Nice / priority</span><strong>{inspectedProcess.nice} / {inspectedProcess.priority}</strong>
+            </div>
+            <div><span>Last CPU</span><strong>{inspectedProcess.lastCpu ?? "—"}</strong></div>
           </div>
 
           {#if inspectorWindows.length}
-            <div class="inspector-list"><h3>Windows <span>{inspectorWindows.length}</span></h3>{#each inspectorWindows as window (window.id)}<div><strong>{window.title || window.appId}</strong><small>{window.workspace} · {window.output}</small></div>{/each}</div>
+            <div class="inspector-list">
+              <h3>Windows <span>{inspectorWindows.length}</span></h3>
+              {#each inspectorWindows as window (window.id)}<div>
+                  <strong>{window.title || window.appId}</strong><small>{window.workspace} · {window.output}</small>
+                </div>{/each}
+            </div>
           {/if}
 
           {#if !selectedMember && selectedGroup.members.length > 1}
-            <div class="inspector-list member-list"><h3>Members <span>{selectedGroup.members.length}</span></h3>{#each selectedGroup.members as member (member.pid + ":" + member.startTime)}<button onclick={() => select(selectedGroup!, member)}><span><strong>{member.name}</strong><small>PID {member.pid}</small></span><em>{pct(member.cpu)}</em></button>{/each}</div>
+            <div class="inspector-list member-list">
+              <h3>Members <span>{selectedGroup.members.length}</span></h3>
+              {#each selectedGroup.members as member (member.pid + ":" + member.startTime)}<button
+                  onclick={() => select(selectedGroup!, member)}
+                >
+                  <span><strong>{member.name}</strong><small>PID {member.pid}</small></span><em>{pct(member.cpu)}</em>
+                </button>{/each}
+            </div>
           {/if}
         </div>
 
         <div class="inspector-footer">
-          {#if pendingEnd}
-            <div class="action-confirm"><span>{pendingEnd === "force" ? "Force stop" : "End"} {selectedMember ? `PID ${selectedMember.pid}` : `all ${selectedGroup.members.length} members`}?</span><button class="l-cut button danger-confirm" disabled={busy} onclick={confirmEnd}>Confirm</button><button class="l-cut button" disabled={busy} onclick={() => pendingEnd = null}>Cancel</button></div>
-          {/if}
           {#if actionMessage}<div class="action-message">{actionMessage}</div>{/if}
-          <div class="priority-control"><span>Priority <small>Raising it may require root.</small></span><div><button disabled={busy || priorityNice <= -20} onclick={() => setNice(priorityNice - 1)}>−</button><strong>{priorityNice}</strong><button disabled={busy || priorityNice >= 19} onclick={() => setNice(priorityNice + 1)}>+</button></div></div>
+          <div class="priority-control">
+            <span>Priority <small>Raising it may require root.</small></span>
+            <div class="l-cut">
+              <button
+                aria-label="Decrease nice value"
+                disabled={busy || protectedProcess || priorityNice <= -20}
+                onclick={() => setNice(priorityNice - 1)}
+              >
+                −
+              </button><strong>{priorityNice}</strong><button
+                aria-label="Increase nice value"
+                disabled={busy || protectedProcess || priorityNice >= 19}
+                onclick={() => setNice(priorityNice + 1)}
+              >
+                +
+              </button>
+            </div>
+          </div>
           <div class="inspector-actions">
-            <button class="l-cut button" disabled={busy} onclick={() => signal(isSuspended ? "resume" : "suspend")}>{isSuspended ? "Resume" : "Suspend"}</button>
-            <button class="l-cut button" disabled={busy || !inspectedProcess.exe} onclick={openLocation}>Open location</button>
-            <button class="l-cut button" disabled={!inspectedProcess.command} onclick={copyCommand}>Copy command</button>
-            <button class="l-cut button" disabled={busy} onclick={() => requestEnd("end")}>End task</button>
-            <button class="l-cut button danger" disabled={busy} onclick={() => requestEnd("force")}>Force stop</button>
+            <button
+              class="l-plaque l-line"
+              disabled={busy || protectedProcess}
+              onclick={() => signal(isSuspended ? "resume" : "suspend")}
+            >
+              {isSuspended ? "Resume" : "Suspend"}
+            </button>
+            <button
+              class="l-plaque l-line"
+              disabled={busy || protectedProcess || !inspectedProcess.exe}
+              onclick={openLocation}
+            >
+              Open location
+            </button>
+            <button class="l-plaque l-line" disabled={!inspectedProcess.command} onclick={copyCommand}>
+              Copy command
+            </button>
+            <button
+              class="l-plaque l-line"
+              disabled={busy || protectedProcess}
+              bind:this={endButton}
+              onclick={() => requestEnd("end")}
+            >
+              End task
+            </button>
+            <button
+              class="l-plaque l-danger-line"
+              disabled={busy || protectedProcess}
+              bind:this={forceButton}
+              onclick={() => requestEnd("force")}
+            >
+              Force stop
+            </button>
           </div>
         </div>
-      {/if}
-    </aside>
+      </aside>
+    {/if}
   </div>
 </section>
+
+{#if pendingEnd && selectedGroup}
+  {@const force = pendingEnd === "force"}
+  {@const target = selectedMember
+    ? selectedMember.name + " (PID " + selectedMember.pid + ")"
+    : selectedGroup.name + " (" + selectedGroup.members.length + " processes)"}
+  <Confirm
+    opener={force ? forceButton : endButton}
+    title={(force ? "Force stop " : "End ") + target + "?"}
+    detail={force
+      ? "The task will stop immediately. Any unsaved work will be lost."
+      : "The task will be asked to exit. Save your work first."}
+    action={force ? "Force stop" : "End task"}
+    accept={confirmEnd}
+    cancel={() => (pendingEnd = null)}
+  />
+{/if}

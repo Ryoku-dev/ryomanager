@@ -28,7 +28,7 @@
     <div class="perf-driver-list">
       {#each metrics as entry, index (entry.group.key)}
         <button type="button" class="perf-driver-row" onclick={() => onOpenProcess(entry.group.key)}>
-          <span class="driver-rank">{String(index + 1).padStart(2, "0")}</span>
+          <span class="driver-rank ornament">{String(index + 1).padStart(2, "0")}</span>
           <ProcessIcon iconKey={entry.group.iconKey} name={entry.group.name} kind={entry.group.key === "kernel" ? "kernel" : entry.group.unit ? "unit" : "app"} />
           <span class="perf-driver-name">
             <b>{entry.group.name}</b>

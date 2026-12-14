@@ -18,11 +18,6 @@ export type RailItem = {
   id: string;
   label: string;
   meta: string;
-  headline: string | null;
-  reason?: string;
-  values: Series;
-  secondary?: Series;
-  max: number | "auto";
 };
 
 export function formatNumber(value: number, digits = 0): string {

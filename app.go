@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -13,13 +12,16 @@ import (
 
 type App struct {
 	ctx       context.Context
+	page      string
 	collector *Collector
+	history   recorder
+	scan      folderScan
+	disks     diskState
+	apps      appState
 }
 
-func NewApp() *App                         { return &App{collector: NewCollector()} }
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
-func (a *App) Snapshot() Snapshot          { return a.collector.Snapshot() }
-func (a *App) AppIcon(key string) *string  { return a.collector.AppIcon(key) }
+func NewApp() *App                        { return &App{collector: NewCollector()} }
+func (a *App) AppIcon(key string) *string { return a.collector.AppIcon(key) }
 
 var errProtected = errors.New("RyoManager will not terminate this protected process")
 
@@ -169,9 +171,5 @@ func (a *App) OpenLocation(pid int, startTime uint64) error {
 	if path == "" {
 		return errors.New("this process location is not readable")
 	}
-	cmd := exec.Command("xdg-open", path)
-	cmd.Stdin = nil
-	cmd.Stdout = nil
-	cmd.Stderr = nil
-	return cmd.Start()
+	return openFolder(path)
 }

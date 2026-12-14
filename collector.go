@@ -23,7 +23,7 @@ import (
 const fallbackAccent = "#7898a5"
 
 type cpuRaw struct{ total, idle, user, system, iowait, irq uint64 }
-type procRaw struct{ ticks, utime, stime, read, write uint64 }
+type procRaw struct{ ticks, utime, stime, read, write, start uint64 }
 type diskRaw struct{ readSectors, writeSectors, readOps, writeOps, busyMS uint64 }
 type netRaw struct{ rx, tx uint64 }
 
@@ -339,7 +339,7 @@ func readProcesses(prev map[int]procRaw, deltaTotal uint64, sampleMS float64, sa
 		if io.ok {
 			r, w := float64(0), float64(0)
 			if sampled {
-				if old, ok := prev[pid]; ok && sampleMS > 0 {
+				if old, ok := prev[pid]; ok && old.start == p.StartTime && sampleMS > 0 {
 					r = float64(safeDelta(pr.read, old.read)) / (sampleMS / 1000)
 					w = float64(safeDelta(pr.write, old.write)) / (sampleMS / 1000)
 				}
@@ -351,7 +351,7 @@ func readProcesses(prev map[int]procRaw, deltaTotal uint64, sampleMS float64, sa
 			p.DiskWriteTotal = &ww
 		}
 		if sampled && deltaTotal > 0 {
-			if old, ok := prev[pid]; ok {
+			if old, ok := prev[pid]; ok && old.start == p.StartTime {
 				p.CPU = float64(safeDelta(pr.ticks, old.ticks)) / float64(deltaTotal) * float64(runtime.NumCPU()) * 100
 				p.CPUUser = float64(safeDelta(pr.utime, old.utime)) / float64(deltaTotal) * float64(runtime.NumCPU()) * 100
 				p.CPUSystem = float64(safeDelta(pr.stime, old.stime)) / float64(deltaTotal) * float64(runtime.NumCPU()) * 100
@@ -574,7 +574,7 @@ func parseProcess(pid int, raw string) (ProcessInfo, procRaw, bool) {
 	virt, _ := strconv.ParseUint(f[20], 10, 64)
 	procCPU, _ := strconv.ParseUint(f[36], 10, 32)
 	p := ProcessInfo{PID: pid, ParentPID: &ppid, StartTime: start, StartedAt: startedAt(start), Name: name, State: stateName(f[0]), Virtual: virt, Priority: pri, Nice: nice, Threads: threads, LastCPU: u32p(uint32(procCPU)), MemoryKind: "private", Energy: "none", Windows: []WindowRef{}}
-	return p, procRaw{ticks: ut + st, utime: ut, stime: st}, true
+	return p, procRaw{start: p.StartTime, ticks: ut + st, utime: ut, stime: st}, true
 }
 
 func readProcIO(pid int) (r struct {
@@ -1032,33 +1032,6 @@ func readDisks(prev map[string]diskRaw, sampleMS float64, sampled bool) ([]DiskI
 		out = append(out, d)
 	}
 	return out, current
-}
-func readMounts() map[string][]DiskMount {
-	out := map[string][]DiskMount{}
-	b, e := os.ReadFile("/proc/mounts")
-	if e != nil {
-		return out
-	}
-	for _, l := range strings.Split(string(b), "\n") {
-		f := strings.Fields(l)
-		if len(f) < 3 || !strings.HasPrefix(f[0], "/dev/") {
-			continue
-		}
-		base := filepath.Base(f[0])
-		root := base
-		for len(root) > 0 && root[len(root)-1] >= '0' && root[len(root)-1] <= '9' {
-			root = root[:len(root)-1]
-		}
-		root = strings.TrimSuffix(root, "p")
-		var st syscall.Statfs_t
-		if syscall.Statfs(f[1], &st) != nil {
-			continue
-		}
-		total := st.Blocks * uint64(st.Bsize)
-		free := st.Bavail * uint64(st.Bsize)
-		out[root] = append(out[root], DiskMount{Path: f[1], FS: f[2], Used: safeDelta(total, free), Total: total, System: f[1] == "/"})
-	}
-	return out
 }
 func readNetworks(prev map[string]netRaw, sampleMS float64, sampled bool) ([]NetworkInfo, map[string]netRaw) {
 	entries, _ := os.ReadDir("/sys/class/net")

@@ -9,13 +9,7 @@
     tall?: boolean;
   }
 
-  let {
-    values = [],
-    secondary = undefined,
-    max = 100,
-    label = "",
-    tall = false,
-  }: Props = $props();
+  let { values = [], secondary = undefined, max = 100, label = "", tall = false }: Props = $props();
 
   function finiteValues(series: Series | undefined) {
     return (series ?? []).filter((value): value is number => value !== null && Number.isFinite(value));
@@ -49,35 +43,47 @@
 </script>
 
 <div class:tall class="graph" aria-label={label}>
-  {#if samples.length === 0}
-    <div class="graph-empty">No readings available</div>
+  {#if samples.length < 2}
+    <div class="graph-empty">{samples.length ? "Sampling…" : "No readings"}</div>
   {:else}
-  <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img">
-    <line x1="0" y1="10" x2="100" y2="10" class="grid" />
-    <line x1="0" y1="20" x2="100" y2="20" class="grid" />
-    <line x1="0" y1="30" x2="100" y2="30" class="grid" />
-    {#each primarySegments as points}
-      <polyline {points} class="line primary" />
-    {/each}
-    {#each secondarySegments as points}
-      <polyline {points} class="line secondary" />
-    {/each}
-  </svg>
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img">
+      <line x1="0" y1="10" x2="100" y2="10" class="grid" />
+      <line x1="0" y1="20" x2="100" y2="20" class="grid" />
+      <line x1="0" y1="30" x2="100" y2="30" class="grid" />
+      {#each primarySegments as points}
+        <polyline {points} class="line primary" />
+      {/each}
+      {#each secondarySegments as points}
+        <polyline {points} class="line secondary" />
+      {/each}
+    </svg>
   {/if}
 </div>
 
 <style>
   .graph {
     width: 100%;
-    height: 42px;
+    height: 44px;
+    border-bottom: 1px solid var(--ryo-line);
+    background: var(--ryo-hatch);
   }
 
   .graph.tall {
     height: 220px;
   }
 
-  .graph:has(.graph-empty) { height: auto !important; min-height: 48px; }
-  .graph-empty { color: var(--ryo-ink-muted); padding: 12px 0; font-size: 12px; }
+  .graph:has(.graph-empty) {
+    height: auto !important;
+    min-height: 48px;
+  }
+  .graph-empty {
+    color: var(--ryo-ink-muted);
+    padding: 12px 0;
+    font-size: 12px;
+  }
+  .graph:has(.graph-empty) {
+    background: none;
+  }
 
   svg {
     display: block;
@@ -88,7 +94,7 @@
 
   .grid {
     stroke: var(--ryo-line-soft);
-    stroke-width: .28;
+    stroke-width: 0.28;
     vector-effect: non-scaling-stroke;
   }
 
@@ -101,11 +107,11 @@
   }
 
   .primary {
-    stroke: var(--ryo-signal);
+    stroke: var(--ryo-trace);
   }
 
   .secondary {
-    stroke: color-mix(in srgb, var(--ryo-signal) 48%, var(--ryo-ink));
+    stroke: var(--ryo-trace2);
     stroke-dasharray: 2 1.5;
   }
 </style>

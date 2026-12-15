@@ -24,7 +24,7 @@ T.AbstractButton {
     property bool holdsSelection: false
     property string trailing: ""
     // Material draws the tree as Android's Settings list: each line a segment of its group,
-    // 2 apart, and a category's icon in a coloured circle (`hue`, an index of Lithic.tonalHues)
+    // 2 apart, and a category's icon on a coloured Material shape (`hue`, an index of Lithic.tonalHues)
     property int hue: 9
     property bool groupFirst: root.depth === 0
     property bool groupLast: root.depth === 0
@@ -169,7 +169,9 @@ T.AbstractButton {
             }
         }
 
-        CutRect {
+        // a category's icon on one of Material's still shapes, its own by its hue, as
+        // Settings sets them; the colour still tells them apart
+        MaterialShape {
             id: disc
             visible: root._top && root.glyph !== ""
             anchors.left: parent.left
@@ -177,7 +179,7 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             width: root._s.size.iconPlaque
             height: width
-            cut: width / 2
+            shape: [MaterialShape.Cookie9, MaterialShape.Cookie4, MaterialShape.Sunny][((root.hue % 3) + 3) % 3]
             fill: root._tone.fill
 
             Glyph {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Lithic
 import "../ui" as Manager
 import "../ui/Pages.js" as Pages
 
@@ -80,6 +81,21 @@ TestCase {
         field.text = "Edit"
         wait(25)
         verify(field.activeFocus)
+        window.close()
+    }
+    Component {
+        id: tip
+        Tooltip { text: "Private memory"; delay: 0 }
+    }
+    function test_processTooltip() {
+        const window = createTemporaryObject(app, testCase)
+        const anchor = findChild(window.contentItem, "sidebar")
+        failOnWarning(/.*Cannot read property 'look'.*/)
+        const popup = createTemporaryObject(tip, window.contentItem, {anchorItem: anchor})
+        verify(popup)
+        popup.open()
+        tryCompare(popup, "opened", true)
+        popup.close()
         window.close()
     }
     function test_resourceSearch() {

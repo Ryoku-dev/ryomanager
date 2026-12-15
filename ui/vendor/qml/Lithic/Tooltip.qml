@@ -134,7 +134,7 @@ T.ToolTip {
             NumberAnimation {
                 target: root
                 property: "slideOffset"
-                from: root._s.look.layer ? 0
+                from: Lithic.style.look.layer ? 0
                     : root.openAbove ? -Lithic.style.size.tooltipTravel : Lithic.style.size.tooltipTravel
                 to: 0
                 duration: Lithic.duration(Lithic.style.motion.tooltipIn)

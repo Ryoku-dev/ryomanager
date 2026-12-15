@@ -1,5 +1,6 @@
 #include <QClipboard>
 #include <QDBusConnection>
+#include <QDBusError>
 #include <QDBusMessage>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
@@ -90,13 +91,22 @@ extern "C" int runQt(char *initialPage) {
     Bridge bridge;
     auto bus = QDBusConnection::sessionBus();
     if (bus.isConnected()) {
+        bus.registerObject(path, &bridge, QDBusConnection::ExportScriptableSlots);
         if (!bus.registerService(service)) {
             auto msg = QDBusMessage::createMethodCall(service, path, service, "openPage");
             msg << page;
-            if (bus.call(msg).type() == QDBusMessage::ReplyMessage)
+            // The bus queues the request even if the first window is still
+            // loading. A slow reply must never start a second recorder.
+            const auto reply = bus.call(msg, QDBus::Block, 250);
+            if (reply.type() == QDBusMessage::ReplyMessage ||
+                QDBusError(reply).type() == QDBusError::NoReply)
                 return 0;
+            // Only take over if the previous owner exited during the handoff.
+            if (!bus.registerService(service)) {
+                qWarning() << "Cannot activate RyoManager:" << reply.errorMessage();
+                return 1;
+            }
         }
-        bus.registerObject(path, &bridge, QDBusConnection::ExportScriptableSlots);
     }
 
     // This UI only needs 2D painting. Avoid opening an EGL display at all

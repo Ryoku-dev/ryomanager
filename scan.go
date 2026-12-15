@@ -15,7 +15,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/sys/unix"
 )
 
@@ -346,7 +345,7 @@ func (a *App) ScanFolder(id, path string) (FolderReport, error) {
 	if a.ctx != nil {
 		progress = func(p ScanProgress) {
 			p.ID = id
-			runtime.EventsEmit(a.ctx, "scan", p)
+			emitEvent("scan", p)
 		}
 	}
 	began := time.Now()
@@ -450,7 +449,7 @@ func (s *folderScan) view(home, path string) (FolderReport, error) {
 	slices.SortFunc(out.Items, func(x, y FolderItem) int {
 		return cmp.Or(cmp.Compare(y.Bytes, x.Bytes), cmp.Compare(x.Name, y.Name))
 	})
-	// Limit both the Wails reply and the set of files the user can act on.
+	// Limit both the UI reply and the set of files the user can act on.
 	out.Items = out.Items[:min(100, len(out.Items))]
 	for i := range out.Items {
 		out.Items[i].CanTrash = offer(filepath.Join(path, out.Items[i].Name))

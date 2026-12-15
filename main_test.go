@@ -1,22 +1,32 @@
 package main
 
 import (
+	"errors"
 	"testing"
-
-	"github.com/wailsapp/wails/v2/pkg/options/linux"
 )
 
-func TestWebKitRenderer(t *testing.T) {
-	t.Setenv("RYOMANAGER_GPU", "")
-	for _, dmabuf := range []string{"", "0", "1"} {
-		t.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", dmabuf)
-		if webviewGpuPolicy() != linux.WebviewGpuPolicyNever {
-			t.Errorf("expected software rendering with WEBKIT_DISABLE_DMABUF_RENDERER=%q", dmabuf)
+func TestNativeCalls(t *testing.T) {
+	blocked := errors.New("wrong identity")
+	methods := map[string]any{
+		"Check": func(pid int, start uint64) (bool, error) {
+			if pid != 2 || start != 3 {
+				return false, blocked
+			}
+			return true, nil
+		},
+	}
+	for _, input := range []string{"[]", "[2]", "[2,null]", "[2,-1]", "[2,2.1]", "[2,3,4]", "[2,\"3\"]"} {
+		if _, err := invokeUI(methods, "Check", input); err == nil || errors.Is(err, blocked) {
+			t.Errorf("accepted invalid input %s", input)
 		}
 	}
-
-	t.Setenv("RYOMANAGER_GPU", "1")
-	if webviewGpuPolicy() != linux.WebviewGpuPolicyAlways {
-		t.Fatal("ignored the app-specific GPU opt-in")
+	if _, err := invokeUI(methods, "Check", "[1,3]"); !errors.Is(err, blocked) {
+		t.Fatal(err)
+	}
+	if data, err := invokeUI(methods, "Check", "[2,3]"); err != nil || string(data) != "true" {
+		t.Fatal(string(data), err)
+	}
+	if _, err := invokeUI(methods, "shutdown", "[]"); err == nil {
+		t.Fatal("accepted unlisted method")
 	}
 }

@@ -9,22 +9,15 @@ import (
 	"os"
 	"strconv"
 	"time"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-func (a *App) ExportHistory(period string, end int64) (string, error) {
+func (a *App) ExportHistory(period string, end int64, path string) (string, error) {
 	start, until, err := historyWindow(period, end)
 	if err != nil {
 		return "", err
 	}
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           "Save resource readings",
-		DefaultFilename: "ryomanager-" + time.UnixMilli(until).Format("2006-01-02-150405") + ".csv",
-		Filters:         []runtime.FileFilter{{DisplayName: "CSV files", Pattern: "*.csv"}},
-	})
-	if err != nil || path == "" {
-		return "", err
+	if path == "" {
+		return "", errors.New("choose a file to save the readings")
 	}
 	dbPath, err := historyPath()
 	if err != nil {

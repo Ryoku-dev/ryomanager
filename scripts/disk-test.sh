@@ -6,6 +6,7 @@ set -euo pipefail
 if [[ ${1:-} != inside ]]; then
 	cd "$(dirname "$(realpath "$0")")/.."
 	work=$(mktemp -d)
+	make generate
 	go test -c -race -o "$work/disk.test" .
 	exec sudo unshare --mount --propagation private "$0" inside "$work"
 fi

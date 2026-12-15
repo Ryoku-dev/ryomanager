@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed base-devel git go nodejs npm gtk3 webkit2gtk-4.1 github-cli chromium ttf-dejavu
+        run: pacman -Syu --noconfirm --needed base-devel git go qt6-base qt6-declarative qt6-svg dbus github-cli ttf-dejavu
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

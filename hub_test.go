@@ -25,6 +25,34 @@ func TestInventoryDeduplicatesPackages(t *testing.T) {
 	}
 }
 
+func TestApplicationsUsesPreloadOnlyOnce(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	t.Setenv("LOG", filepath.Join(bin, "queries"))
+	program := `#!/bin/sh
+echo query >> "$LOG"
+printf '{"data":[{"desktop_id":"app.desktop","name":"App","package":"app","source":"pacman"}]}'
+`
+	if err := os.WriteFile(filepath.Join(bin, "gpk"), []byte(program), 0700); err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp()
+	a.preloadApplications()
+	for i := 1; i <= 2; i++ {
+		inv, err := a.Applications()
+		if err != nil || inv.Count != 1 {
+			t.Fatalf("read %d: %+v, %v", i, inv, err)
+		}
+		if _, err := a.record("pacman:app"); err != nil {
+			t.Fatal(err)
+		}
+		log, err := os.ReadFile(os.Getenv("LOG"))
+		if err != nil || string(log) != strings.Repeat("query\n", i) {
+			t.Fatalf("read %d: queries = %q, %v", i, log, err)
+		}
+	}
+}
+
 func TestAppCommands(t *testing.T) {
 	for _, c := range []struct {
 		app  appRecord

@@ -112,7 +112,28 @@ func inventory(ryoku, desktop []appRecord) (AppInventory, map[string]appRecord) 
 	return out, known
 }
 
+// A direct launch from Settings can read both package lists while the
+// window starts. Share that one read with the page, never with a refresh.
+func (a *App) preloadApplications() {
+	initial := sync.OnceValues(a.loadApplications)
+	a.apps.mu.Lock()
+	a.apps.initial = initial
+	a.apps.mu.Unlock()
+	go initial()
+}
+
 func (a *App) Applications() (AppInventory, error) {
+	a.apps.mu.Lock()
+	initial := a.apps.initial
+	a.apps.initial = nil
+	a.apps.mu.Unlock()
+	if initial != nil {
+		return initial()
+	}
+	return a.loadApplications()
+}
+
+func (a *App) loadApplications() (AppInventory, error) {
 	var desktop struct{ Data []appRecord }
 	var catalogue struct{ Apps []appRecord }
 	var gpkErr, ryokuErr error

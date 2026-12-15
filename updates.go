@@ -14,17 +14,14 @@ import (
 	"time"
 )
 
-//go:embed frontend/package.json
-var manifest []byte
+//go:embed VERSION
+var version string
 
 func (a *App) Version() string {
-	var pkg struct{ Version string }
-	if json.Unmarshal(manifest, &pkg) != nil || pkg.Version == "" {
-		return "development"
-	}
+	v := strings.TrimSpace(version)
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
-		return pkg.Version
+		return v
 	}
 	var commit string
 	modified := false
@@ -41,9 +38,9 @@ func (a *App) Version() string {
 		if modified {
 			revision += " + local changes"
 		}
-		return fmt.Sprintf("%s (%s)", pkg.Version, revision)
+		return fmt.Sprintf("%s (%s)", v, revision)
 	}
-	return pkg.Version
+	return v
 }
 
 type PackageStatus struct {

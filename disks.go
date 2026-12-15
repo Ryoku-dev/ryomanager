@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // Disk is one physical drive or attached image with everything on it, in order.
@@ -503,7 +502,7 @@ func (a *App) watchDisks() {
 			}
 		case <-pending:
 			pending = nil
-			runtime.EventsEmit(a.ctx, "disks")
+			emitEvent("disks", nil)
 		case <-a.ctx.Done():
 			return
 		}

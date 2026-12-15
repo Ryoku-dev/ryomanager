@@ -15,8 +15,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // AppJob is the one install, update or removal in progress, as the page shows it.
@@ -30,10 +28,11 @@ type AppJob struct {
 }
 
 type appState struct {
-	mu     sync.Mutex
-	known  map[string]appRecord
-	job    *AppJob
-	cancel func()
+	mu      sync.Mutex
+	known   map[string]appRecord
+	initial func() (AppInventory, error)
+	job     *AppJob
+	cancel  func()
 }
 
 func appKey(r appRecord) string {
@@ -228,7 +227,7 @@ func (a *App) followJob(out io.Reader) string {
 
 func (a *App) emitJob() {
 	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "app-job", a.AppJob())
+		emitEvent("app-job", a.AppJob())
 	}
 }
 

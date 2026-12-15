@@ -85,6 +85,9 @@ func changes(prev *observation, now observation, at int64) []HistoryEvent {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.watchDisks()
+	if a.page == "storage/apps" {
+		a.preloadApplications()
+	}
 	r := &a.history
 	path, err := historyPath()
 	if err == nil {
@@ -95,7 +98,7 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	r.trim(time.Now().UnixMilli())
-	// Keep sampling when WebKit throttles a minimized window or the user chooses
+	// Keep sampling when the window is minimized or the user chooses
 	// a slow display refresh. Never start another collector or an external daemon.
 	go func() {
 		tick := time.NewTicker(samplePeriod)

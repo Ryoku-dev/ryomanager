@@ -164,8 +164,10 @@ func (c *Collector) GroupMembers(key string) ([][2]uint64, bool) {
 
 func (c *Collector) AppIcon(key string) *string {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	path := c.icons[key]
+	icon := c.icons[key]
+	c.mu.Unlock()
+	// Only visible rows ask for icons. Keep theme lookups out of the sample.
+	path := resolveIcon(icon)
 	if path == "" {
 		return nil
 	}
@@ -882,8 +884,7 @@ func scanDesktopEntries() map[string]desktopEntry {
 			}
 			base := filepath.Base(strings.Trim(cmd[0], "\"'"))
 			id := strings.TrimSuffix(e.Name(), ".desktop")
-			iconPath := resolveIcon(icon)
-			out[base] = desktopEntry{id: id, name: fallback(name, id), icon: iconPath}
+			out[base] = desktopEntry{id: id, name: fallback(name, id), icon: icon}
 		}
 	}
 	return out
@@ -893,9 +894,7 @@ func resolveIcon(icon string) string {
 		return ""
 	}
 	if filepath.IsAbs(icon) {
-		if _, e := os.Stat(icon); e == nil {
-			return icon
-		}
+		return icon
 	}
 	names := []string{icon, icon + ".png", icon + ".svg"}
 	roots := []string{"/run/current-system/sw/share/icons/hicolor", "/usr/share/icons/hicolor", "/usr/share/pixmaps"}
@@ -903,10 +902,13 @@ func resolveIcon(icon string) string {
 		roots = append([]string{filepath.Join(h, ".local/share/icons/hicolor")}, roots...)
 	}
 	for _, root := range roots {
+		dirs, _ := filepath.Glob(filepath.Join(root, "*", "apps"))
 		for _, n := range names {
-			matches, _ := filepath.Glob(filepath.Join(root, "*", "apps", n))
-			if len(matches) > 0 {
-				return matches[len(matches)-1]
+			for i := len(dirs) - 1; i >= 0; i-- {
+				p := filepath.Join(dirs[i], n)
+				if _, err := os.Stat(p); err == nil {
+					return p
+				}
 			}
 			p := filepath.Join(root, n)
 			if _, e := os.Stat(p); e == nil {

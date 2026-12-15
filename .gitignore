@@ -1,12 +1,6 @@
-frontend/node_modules/
-frontend/dist/
 build/bin/
-node_modules/
-dist/
-.svelte-kit/
-.DS_Store
 *.log
-
-frontend/package.json.md5
 /ryomanager
 /vendor/
+/bridge_generated.moc
+/resources_generated.cpp

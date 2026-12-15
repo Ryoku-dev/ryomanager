@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the release files of HEAD into OUT: the source archive with the built
-# frontend and vendored modules, the Arch package, and their checksums.
+# Build the release files of HEAD into OUT: the source archive with native
+# UI sources and vendored modules, the Arch package, and their checksums.
 #
 #   release-build.sh VERSION OUT
 set -euo pipefail
@@ -18,15 +18,12 @@ mkdir "$work/src" "$work/arch"
 git -C "$root" archive --prefix="$name/" HEAD | tar -xf - -C "$work/src"
 (
   cd "$work/src/$name"
-  npm --prefix frontend version --no-git-tag-version --allow-same-version "$version" >/dev/null
-  npm --prefix frontend ci --no-audit --no-fund
-  npm --prefix frontend run check
-  npm --prefix frontend test
-  npm --prefix frontend run build
+  printf '%s\n' "$version" > VERSION
   go mod vendor
+  make generate
   GOFLAGS=-mod=vendor go vet ./...
-  GOFLAGS=-mod=vendor go test ./...
-  rm -rf frontend/node_modules
+  GOFLAGS=-mod=vendor make test
+  rm bridge_generated.moc resources_generated.cpp
 )
 tar --sort=name --owner=0 --group=0 --numeric-owner -C "$work/src" -cf - "$name" | gzip -n > "$out/$name.tar.gz"
 
@@ -34,5 +31,7 @@ cp "$root/packaging/arch/PKGBUILD" "$out/$name.tar.gz" "$work/arch/"
 (cd "$work/arch" && RYOMANAGER_VERSION=$version PKGDEST=$out makepkg --nodeps --noconfirm)
 package=$name-1-x86_64.pkg.tar.zst
 [[ -f $out/$package ]] || { echo "makepkg did not produce $package" >&2; exit 1; }
+bsdtar -xf "$out/$package" -C "$work" usr/bin/ryomanager
+"$root/scripts/test-window.sh" "$work/usr/bin/ryomanager"
 cd "$out"
 for file in "$package" "$name.tar.gz"; do sha256sum "$file" > "$file.sha256"; done

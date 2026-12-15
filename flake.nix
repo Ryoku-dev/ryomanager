@@ -11,14 +11,17 @@
       devShells.${system}.default = pkgs.mkShell {
         nativeBuildInputs = with pkgs; [
           go
-          wails
           pkg-config
-          nodejs_24
+          qt6.qtbase
+          qt6.qtdeclarative
+          qt6.wrapQtAppsHook
         ];
 
         buildInputs = with pkgs; [
-          gtk3
-          webkitgtk_4_1
+          qt6.qtbase
+          qt6.qtdeclarative
+          qt6.qtwayland
+          qt6.qtsvg
         ];
       };
     };

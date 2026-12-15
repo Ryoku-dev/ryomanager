@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type Owner struct {
@@ -53,13 +51,6 @@ func visitHandles(includePaths bool, visit func(Owner, string)) error {
 		}
 	}
 	return nil
-}
-
-func (a *App) ChoosePath(folder bool) (string, error) {
-	if folder {
-		return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Choose a folder"})
-	}
-	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "Find processes using a file"})
 }
 
 func (a *App) FileUsers(path string) ([]Owner, error) {

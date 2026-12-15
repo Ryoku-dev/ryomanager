@@ -109,7 +109,8 @@ Rectangle {
         Column {
             id: column
             width: tree.width
-            spacing: 6
+            // Material's folders are one segmented group, their rows 2 apart
+            spacing: manager.tone.segmented ? 0 : 6
             Repeater {
                 id: folders
                 model: Pages.folders
@@ -132,6 +133,9 @@ Rectangle {
                         text: branch.modelData.name
                         gloss: branch.modelData.gloss
                         glyph: branch.modelData.glyph
+                        hue: branch.modelData.hue
+                        groupFirst: branch.index === 0
+                        groupLast: branch.index === folders.count - 1 && !branch.expanded
                         trailing: String(branch.modelData.pages.length)
                         onClicked: sidebar.expand(branch.index, !expanded)
                         onFolded: open => sidebar.expand(branch.index, open)
@@ -145,7 +149,13 @@ Rectangle {
                         visible: height > 0
                         clip: true
                         Behavior on height {
-                            NumberAnimation { duration: manager.tone.unfold; easing.type: Easing.OutCubic }
+                            NumberAnimation {
+                                duration: manager.tone.unfold
+                                // the round designs unfold on their style's curve, which never
+                                // passes its end: a height that moves the rows below must not bob
+                                easing.type: sidebar.engraved ? Easing.OutCubic : Easing.BezierSpline
+                                easing.bezierCurve: Lithic.curve
+                            }
                         }
                         Rectangle {
                             visible: sidebar.engraved
@@ -164,6 +174,7 @@ Rectangle {
                                 delegate: Column {
                                     id: leaf
                                     required property int modelData
+                                    required property int index
                                     readonly property var entry: Pages.pages[modelData]
                                     readonly property real lineHeight: page.height
                                     width: leaves.width
@@ -171,6 +182,7 @@ Rectangle {
                                         id: page
                                         width: parent.width
                                         depth: 1
+                                        groupLast: branch.index === folders.count - 1 && leaf.index === pages.count - 1
                                         text: leaf.entry.name
                                         gloss: leaf.entry.gloss
                                         glyph: sidebar.engraved ? "" : leaf.entry.glyph
@@ -230,8 +242,12 @@ Rectangle {
             id: result
             required property var modelData
             width: results.width
+            required property int index
             text: modelData.name
             glyph: modelData.glyph || "apps"
+            hue: Pages.hue(modelData.group !== undefined ? "processes" : modelData.key)
+            groupFirst: index === 0
+            groupLast: index === results.count - 1
             trailing: modelData.parentName || ""
             selected: ListView.isCurrentItem
             onClicked: open()
@@ -254,15 +270,19 @@ Rectangle {
         id: foot
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12
-        x: 4
-        width: parent.width - 12
+        // a segment lines up with the tree's own
+        x: manager.tone.segmented ? 0 : 4
+        width: parent.width - 8 - x
         text: "About"
         glyph: "info"
+        hue: Pages.hue("about")
         trailing: manager.version.split(" ")[0]
         selected: manager.page.key === "about"
         onClicked: manager.navigate("about")
         onStepped: direction => sidebar.step(foot, direction)
         Rectangle {
+            // a segmented row stands apart by its own tone
+            visible: !manager.tone.segmented
             anchors.bottom: parent.top
             anchors.bottomMargin: 4
             x: 8

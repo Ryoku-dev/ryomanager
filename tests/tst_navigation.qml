@@ -299,4 +299,11 @@ TestCase {
                                                     "connections", "files", "services", "startup", "storage", "power"])
         compare(Pages.pages[10].key, "about")
     }
+    // Material gives each folder its own circle colour; a page or subpage wears its folder's
+    function test_folderHues() {
+        compare(new Set(Pages.folders.map(f => f.hue)).size, Pages.folders.length)
+        compare(Pages.hue("storage/drives"), Pages.folders[2].hue)
+        compare(Pages.hue("connections"), Pages.folders[1].hue)
+        compare(Pages.hue("about"), 9)
+    }
 }

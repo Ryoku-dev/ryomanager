@@ -23,6 +23,11 @@ T.AbstractButton {
     // a folder holding the open page while it is shut
     property bool holdsSelection: false
     property string trailing: ""
+    // Material draws the tree as Android's Settings list: each line a segment of its group,
+    // 2 apart, and a category's icon in a coloured circle (`hue`, an index of Lithic.tonalHues)
+    property int hue: 9
+    property bool groupFirst: root.depth === 0
+    property bool groupLast: root.depth === 0
 
     readonly property var _s: Lithic.styleOf(root)
     readonly property bool _engraved: root._s.look.engraved
@@ -34,11 +39,20 @@ T.AbstractButton {
     readonly property real edge: root._engraved ? root.indent + 4 : root._edgeGap
     readonly property bool _lit: root.hovered || root.visualFocus
     readonly property color ink: root.selected ? root._onInk : Lithic.paint("navInk", root._s)
+    readonly property bool _seg: !root._engraved && root._s.look.rows === "segmented"
+    readonly property bool _top: root._seg && root.depth === 0
+    readonly property bool _on: root.selected || root.holdsSelection
+    readonly property var _tone: Lithic.tonal(root.hue)
+    // where a segment's words start: past the icon's circle, so a page lines up with its folder
+    readonly property real _segText: root._edgeGap + root._s.size.rowInset + root._s.size.iconPlaque + root._s.size.rowControlGap
 
     signal stepped(int direction)
     signal folded(bool open)
 
-    implicitHeight: root._engraved ? (root.folder || root.depth === 0 ? 34 : 30) : root._s.size.navHeight
+    implicitHeight: root._engraved ? (root.folder || root.depth === 0 ? 34 : 30)
+        : root._top ? Math.max(root._s.size.rowHeight, root._s.size.iconPlaque + 16) + 2
+        : root._seg ? root._s.size.navHeight + 2
+        : root._s.size.navHeight
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     Accessible.role: root.folder ? Accessible.ButtonDropDown : Accessible.Button
@@ -52,14 +66,15 @@ T.AbstractButton {
     Keys.onReturnPressed: root.clicked()
     Keys.onEnterPressed: root.clicked()
 
-    // each plane is a CutRect, so a row's corners follow the design: cut for Lithic, a pill
-    // for Material, a soft corner for the rest
+    // each plane is a CutRect, so a row's corners follow the design: cut for Lithic, a soft
+    // corner for Adwaita and Fluent; Material draws its segment below instead
     background: Item {
         CutRect {
             anchors.fill: parent
             anchors.leftMargin: root.edge
             anchors.rightMargin: root._engraved ? 0 : root._edgeGap
             part: "nav"
+            visible: !root._seg
             fill: root._onFill
             opacity: root.selected ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: manager.tone.quick } }
@@ -69,6 +84,7 @@ T.AbstractButton {
             anchors.leftMargin: root.edge
             anchors.rightMargin: root._engraved ? 0 : root._edgeGap
             part: "nav"
+            visible: !root._seg
             pressSource: root
             pressInk: root.selected ? root._onInk : Lithic.fg
             fill: root.down ? manager.tone.press : manager.tone.hover
@@ -84,13 +100,30 @@ T.AbstractButton {
             anchors.fill: parent
             anchors.leftMargin: root.edge
             anchors.rightMargin: root._engraved ? 0 : root._edgeGap
-            keyboardFocusVisible: root.visualFocus
+            keyboardFocusVisible: root.visualFocus && !root._seg
             part: "nav"
+        }
+        // the segment itself: its inner corners open under the pointer and round off on the
+        // open page, with the style's ripple, layer and ring
+        RowPlane {
+            visible: root._seg
+            anchors.fill: parent
+            anchors.leftMargin: root._edgeGap
+            anchors.rightMargin: root._edgeGap
+            anchors.topMargin: 1
+            anchors.bottomMargin: 1
+            first: root.groupFirst
+            last: root.groupLast
+            hovered: root._lit
+            held: root.down
+            selected: root._on
+            focused: root.visualFocus
+            pressSource: root
         }
         // the short accent bar of a style that marks its chosen line with one
         Rectangle {
             readonly property bool on: root.selected || root.holdsSelection
-            visible: root._s.size.navBar > 0
+            visible: root._s.size.navBar > 0 && !root._seg
             anchors.left: parent.left
             anchors.leftMargin: root.edge
             anchors.verticalCenter: parent.verticalCenter
@@ -136,9 +169,29 @@ T.AbstractButton {
             }
         }
 
+        CutRect {
+            id: disc
+            visible: root._top && root.glyph !== ""
+            anchors.left: parent.left
+            anchors.leftMargin: root._edgeGap + root._s.size.rowInset
+            anchors.verticalCenter: parent.verticalCenter
+            width: root._s.size.iconPlaque
+            height: width
+            cut: width / 2
+            fill: root._tone.fill
+
+            Glyph {
+                anchors.centerIn: parent
+                name: root.glyph
+                size: root._s.size.iconPlaqueIcon
+                ink: root._tone.ink
+                filled: root._on
+            }
+        }
+
         Glyph {
             id: mark
-            visible: root.glyph !== "" && (!root._engraved || root.numeral === "")
+            visible: root.glyph !== "" && (!root._engraved || root.numeral === "") && !root._seg
             anchors.left: parent.left
             anchors.leftMargin: !root._engraved ? root._edgeGap + root._s.size.navInset
                 : (root.folder ? root.indent + 8 + 16 + 6 : root.indent + 6) + body.lean
@@ -174,15 +227,19 @@ T.AbstractButton {
         Label {
             id: name
             anchors.left: number.visible ? number.right : mark.visible ? mark.right : parent.left
-            anchors.leftMargin: !root._engraved ? (mark.visible ? root._s.size.navGap : root._textStart)
+            anchors.leftMargin: root._seg ? root._segText
+                : !root._engraved ? (mark.visible ? root._s.size.navGap : root._textStart)
                 : number.visible || mark.visible ? 10 : root.indent + 8 + body.lean
             anchors.right: glossLabel.visible ? glossLabel.left : tail.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
-            typeRole: !root._engraved ? (Lithic.typeStyle("label", root._s).weight > Font.Medium ? "row" : "label") : root.numeral !== "" ? "group" : root.folder ? "label" : "detail"
-            ink: !root._engraved ? root.ink : root.selected ? root._onInk : root._lit || root.holdsSelection ? Lithic.fg : root.folder ? Lithic.fg : Lithic.fg2
-            font.weight: !root._engraved ? token.weight : root.selected || root.folder ? Font.DemiBold : Font.Normal
+            typeRole: root._top ? "row" : !root._engraved ? (Lithic.typeStyle("label", root._s).weight > Font.Medium ? "row" : "label") : root.numeral !== "" ? "group" : root.folder ? "label" : "detail"
+            ink: root._seg ? (root._on ? root._onInk : Lithic.fg)
+                : !root._engraved ? root.ink : root.selected ? root._onInk : root._lit || root.holdsSelection ? Lithic.fg : root.folder ? Lithic.fg : Lithic.fg2
+            // Material's emphasized type marks the open page, as Android's two panes do
+            font.weight: root._seg ? (root._on ? Font.DemiBold : Font.Normal)
+                : !root._engraved ? token.weight : root.selected || root.folder ? Font.DemiBold : Font.Normal
             font.capitalization: root._engraved && root.numeral !== "" ? Font.AllUppercase : Font.MixedCase
             font.letterSpacing: root._engraved && root.numeral !== "" ? 1.4 : 0
         }
@@ -237,6 +294,16 @@ T.AbstractButton {
                 opacity: !root.expanded ? 1 : root._lit ? 0.6 : 0
                 Behavior on opacity { NumberAnimation { duration: manager.tone.quick } }
             }
+            // Material's expandable item: the chevron sits in a round holder that fills as it opens
+            CutRect {
+                visible: fold.visible && root._seg
+                anchors.centerIn: fold
+                width: root._s.size.iconPlaqueSmall
+                height: width
+                cut: width / 2
+                fill: root.expanded ? Lithic.field : Lithic.alpha(Lithic.field, 0)
+                ChiselColorBehavior on fill {}
+            }
             Glyph {
                 id: fold
                 visible: root.folder && !root._engraved
@@ -244,7 +311,7 @@ T.AbstractButton {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "expand_more"
                 size: Math.min(20, root._s.size.navIcon)
-                ink: root.ink
+                ink: root._seg ? (root._on ? root._onInk : Lithic.fg2) : root.ink
                 rotation: root.expanded ? 180 : 0
                 ChiselNumberBehavior on rotation { duration: Lithic.style.motion.select; mark: true }
             }

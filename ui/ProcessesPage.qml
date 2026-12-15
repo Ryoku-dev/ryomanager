@@ -260,11 +260,14 @@ Item {
                         height: Math.min(page.height - 110, options.implicitHeight + 32)
                         focus: true
                         padding: 16
+                        // the round designs float it as a menu, on its own tone with a shadow;
+                        // Lithic keeps the paper and its edge
                         background: CutRect {
                             part: "popover"
-                            fill: Lithic.stone2
-                            strokeColor: Lithic.edge
+                            fill: manager.tone.engraved ? Lithic.stone2 : Lithic.paint("menu")
+                            strokeColor: manager.tone.engraved ? Lithic.edge : Lithic.paint("menuStroke")
                             strokeWidth: 1
+                            shadow: manager.tone.engraved ? "" : "menu"
                         }
                         contentItem: Flickable {
                             id: optionScroll

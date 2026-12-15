@@ -219,7 +219,8 @@ Window {
 
     Rectangle {
         anchors.fill: parent
-        color: Lithic.alpha(Lithic.ground, 0.7)
+        // the round designs dim the window with the style's scrim under the modal sidebar
+        color: manager.tone.engraved ? Lithic.alpha(Lithic.ground, 0.7) : Lithic.scrim
         visible: manager.drawerOpen
         MouseArea { anchors.fill: parent; onClicked: manager.focusPage() }
     }

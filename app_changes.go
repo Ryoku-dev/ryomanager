@@ -39,7 +39,7 @@ func appKey(r appRecord) string {
 	if r.own {
 		return "ryoku:" + r.ID
 	}
-	return r.Source + ":" + cmp.Or(r.Package, strings.TrimSuffix(r.ID, ".desktop"))
+	return r.Source + ":" + cmp.Or(r.Package, strings.TrimSuffix(r.DesktopID, ".desktop"))
 }
 
 // Only these come from a package manager that can take the app away again.
@@ -271,7 +271,7 @@ type AppUse struct {
 // appFolders matches an app to its own folders by name. A guess would put
 // another app's files in danger, so only whole names count.
 func appFolders(home string, r appRecord, listing map[string][]string) (data, cache []string) {
-	id := strings.TrimSuffix(r.ID, ".desktop")
+	id := strings.TrimSuffix(r.DesktopID, ".desktop")
 	if r.Source == "flatpak" {
 		base := filepath.Join(home, ".var/app", r.Package)
 		return []string{base}, []string{filepath.Join(base, "cache")}

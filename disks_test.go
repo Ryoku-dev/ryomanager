@@ -11,7 +11,37 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 )
+
+func TestSystemResizeLimits(t *testing.T) {
+	v := dbus.MakeVariant
+	objects := udObjects{
+		"/image": {
+			udBlock: {"Size": v(4096 * mebibyte)},
+			udLoop:  {"BackingFile": v([]byte("image"))},
+			udTable: {"Type": v("gpt"), "Partitions": v([]dbus.ObjectPath{"/volume"})},
+		},
+		"/volume": {
+			udBlock: {"IdType": v("testfs"), "IdUsage": v("filesystem"), "PreferredDevice": v([]byte("/dev/testvolume"))},
+			udPart:  {"Offset": v(mebibyte), "Size": v(2048 * mebibyte)},
+			udFS:    {"MountPoints": v([][]byte{[]byte("/")})},
+		},
+	}
+	check := func(mode uint64) Region {
+		return diskList(objects, map[string]resizeRule{"testfs": {mode: mode}}, nil)[0].Regions[0]
+	}
+	if r := check(offlineGrow | offlineShrink); r.Fixed == "" || r.Min != r.Size || r.Max != r.Size {
+		t.Fatalf("offered to unmount the system volume: %+v", r)
+	}
+	if r := check(onlineShrink | offlineGrow); r.Fixed != "" || r.Max != r.Size || r.ShrinkReserve != shrinkFloor(r.Used)-r.Used {
+		t.Fatalf("unexpected online shrink limits: %+v", r)
+	}
+	if r := check(onlineGrow | offlineShrink); r.Fixed != "" || r.Min != r.Size || r.Max <= r.Size || r.ShrinkReserve != 0 {
+		t.Fatalf("unexpected online growth limits: %+v", r)
+	}
+}
 
 func TestUnallocated(t *testing.T) {
 	const gib = 1024 * mebibyte

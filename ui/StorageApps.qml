@@ -204,7 +204,15 @@ ListView {
     clip: true
     reuseItems: true
     boundsBehavior: Flickable.StopAtBounds
-    model: sections()
+    readonly property var groups: sections()
+    onGroupsChanged: {
+        // ListView gives focus to the first delegate on reset, even when
+        // background size measurements arrive in the middle of typing.
+        const search = headerItem?.search
+        const typing = search?.activeFocus
+        model = groups
+        if (typing) search.forceActiveFocus()
+    }
     spacing: LithicTokens.space.s3
     ScrollRail {
         parent: root
@@ -230,6 +238,13 @@ ListView {
         width: root.columnWidth
         spacing: LithicTokens.space.s3
         readonly property bool narrow: width < 650
+        readonly property alias search: find
+        // Inline headers grow upward from the first group. Once Qt has laid
+        // out the inventory or a new filter, keep the whole header in view.
+        onHeightChanged: {
+            if (root.atYBeginning || y + height > root.contentY)
+                root.positionViewAtBeginning()
+        }
 
         Slab {
             Layout.topMargin: LithicTokens.space.s4
@@ -299,12 +314,7 @@ ListView {
                     Layout.minimumWidth: 100
                     placeholderText: "Find an installed app"
                     accessibleName: "Find an installed app"
-                    onTextChanged: {
-                        // ListView moves focus to the first new group on model reset.
-                        const typing = activeFocus
-                        root.query = text
-                        if (typing) forceActiveFocus()
-                    }
+                    onTextChanged: root.query = text
                 }
                 Shortcut {
                     sequences: [StandardKey.Find]
@@ -354,6 +364,9 @@ ListView {
         required property var modelData
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         width: root.columnWidth
+        // Until nested columns finish layout, give ListView a row-sized
+        // estimate so it doesn't instantiate the entire inventory at once.
+        height: Math.max(implicitHeight, modelData.items.length * Lithic.style.size.rowHeight)
         spacing: LithicTokens.space.s2
         GroupHeader {
             width: parent.width
@@ -379,13 +392,13 @@ ListView {
     footer: Column {
         x: (root.width - width) / 2
         width: root.columnWidth
-        Item { implicitHeight: LithicTokens.space.s3 }
+        topPadding: LithicTokens.space.s3
+        bottomPadding: LithicTokens.space.s6
         Plaque {
             kind: "quiet"
             glyph: "open_in_new"
             text: "Open Ryoku apps in Settings"
             onClicked: manager.call("OpenSettings", ["ryoku-apps"])
         }
-        Item { implicitHeight: LithicTokens.space.s6 }
     }
 }

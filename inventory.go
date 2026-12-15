@@ -9,7 +9,8 @@ import (
 )
 
 type appRecord struct {
-	ID        string `json:"desktop_id"`
+	ID        string `json:"id"` // Ryoku catalogue key, including apps without a launcher
+	DesktopID string `json:"desktop_id"`
 	Name      string `json:"name"`
 	Package   string `json:"package"`
 	Source    string `json:"source"`
@@ -58,13 +59,17 @@ func inventory(ryoku, desktop []appRecord) (AppInventory, map[string]appRecord) 
 	seen := map[string]bool{}
 	native := map[string]bool{}
 	add := func(r appRecord, own bool) {
-		id := strings.TrimSuffix(r.ID, ".desktop")
-		if r.Hidden || (!own && id == "") {
+		launcher := strings.TrimSuffix(r.DesktopID, ".desktop")
+		if r.Hidden || (!own && launcher == "") {
 			return
 		}
 		r.own = own
 		if own {
-			r.ID = cmp.Or(r.ID, id)
+			// Older catalogues only supplied a launcher name.
+			r.ID = cmp.Or(r.ID, launcher)
+			if r.ID == "" {
+				return
+			}
 			r.Source = "Ryoku"
 			if !r.Installed {
 				// Not listed, but `ryoku-manager app install` can name it.
@@ -79,16 +84,16 @@ func inventory(ryoku, desktop []appRecord) (AppInventory, map[string]appRecord) 
 		} else if native[r.Package] && r.Source != "flatpak" {
 			return
 		}
-		key := r.Source + "\x00" + cmp.Or(r.Package, id, r.Name)
-		if seen[key] || id != "" && seen[id] {
+		key := r.Source + "\x00" + cmp.Or(r.Package, launcher, r.ID)
+		if seen[key] || launcher != "" && seen[launcher] {
 			return
 		}
 		seen[key] = true
-		if id != "" {
-			seen[id] = true
+		if launcher != "" {
+			seen[launcher] = true
 		}
 		known[appKey(r)] = r
-		out.Apps = append(out.Apps, InstalledApp{Key: appKey(r), Builtin: r.builtIn(), CanRemove: r.canRemove(), Summary: r.Summary, Name: cmp.Or(r.Name, r.Package, id), Package: r.Package, Source: cmp.Or(r.Source, "Local"), Version: r.Version, Bytes: r.Bytes, Update: own && r.Update})
+		out.Apps = append(out.Apps, InstalledApp{Key: appKey(r), Builtin: r.builtIn(), CanRemove: r.canRemove(), Summary: r.Summary, Name: cmp.Or(r.Name, r.Package, launcher, r.ID), Package: r.Package, Source: cmp.Or(r.Source, "Local"), Version: r.Version, Bytes: r.Bytes, Update: own && r.Update})
 		out.Total += r.Bytes
 		if r.Bytes == 0 {
 			out.Unknown++
@@ -142,7 +147,7 @@ func (a *App) loadApplications() (AppInventory, error) {
 	wait.Go(func() { gpkErr = readReport(&desktop, "gpk", "apps", "--json") })
 	wait.Go(func() { ryokuErr = readReport(&catalogue, "ryoku", "apps", "list", "--json") })
 	wait.Wait()
-	if gpkErr != nil || len(desktop.Data) > 0 && !slices.ContainsFunc(desktop.Data, func(r appRecord) bool { return r.ID != "" }) {
+	if gpkErr != nil || len(desktop.Data) > 0 && !slices.ContainsFunc(desktop.Data, func(r appRecord) bool { return r.DesktopID != "" }) {
 		desktop.Data = nil
 	}
 	if ryokuErr != nil {

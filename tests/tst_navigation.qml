@@ -14,23 +14,58 @@ TestCase {
     QtObject {
         id: nativeBridge
         readonly property bool showGloss: true
+        property bool deferred: false
+        property int request: 0
+        property var actions: []
+        property var diskRequest: null
+        property bool fullVolume: false
+        property var usage: []
+        readonly property double gib: 1024 * 1024 * 1024
         signal response(int id, string data, string problem)
         signal backendEvent(string name, string data)
         signal navigate(string page)
         signal appearanceChanged()
         function call(id, method, args) {
+            if (method === "Disks") {
+                const volume = {id:"partition", uuid:"test-uuid", device:"image1", kind:"volume", label:"Test",
+                                offset:1048576, size:120*gib, min:50*gib, max:150*gib, used:35*gib, available:85*gib,
+                                fs:"ext4", mounts:["/mnt/example"], offline:true}
+                const free = {kind:"free", offset:volume.offset+volume.size, size:30*gib}
+                const disk = {id:"test-drive", table:"gpt", bus:"image", device:"image", size:151*gib,
+                              regions:[volume, free]}
+                if (fullVolume) {
+                    Object.assign(volume, {fs:"btrfs", mounts:["/"], system:true, offline:false, min:volume.size,
+                        max:volume.size, used:110*gib, available:10*gib, shrinkReserve:11*gib})
+                    disk.size = volume.offset + volume.size
+                    disk.regions = [volume]
+                }
+                response(id, JSON.stringify({disks:[disk], filesystems:["ext4"], letters:["E"]}), "")
+            }
+            if (method === "ChangeDisk") diskRequest = JSON.parse(args)[0]
+            if (method === "Applications" && deferred) {
+                request = id
+                return
+            }
+            if (method === "AppNeeds") response(id, "[]", "")
+            if (method === "ChangeApp" || method === "ClearAppCache") actions = actions.concat([[method, ...JSON.parse(args)]])
             if (method === "Applications") {
                 const apps = ["Browser", "Editor"].map(name => ({
                     key: name, name, package: name, source: "local", bytes: 1024, builtin: false, canRemove:false
                 }))
                 response(id, JSON.stringify({apps, count:2, total:2048}), "")
             }
-            if (method === "AppData") response(id, "[]", "")
+            if (method === "AppData") response(id, JSON.stringify(usage), "")
             if (method === "Version") response(id, '"0.6.2"', "")
             if (method === "Plate") response(id, '""', "")
         }
     }
     Component { id: app; Manager.Main { width: 1100; height: 680 } }
+    function init() {
+        nativeBridge.fullVolume = false
+        nativeBridge.diskRequest = null
+        nativeBridge.usage = []
+        nativeBridge.actions = []
+    }
     function test_drawerAndSections() {
         const window = createTemporaryObject(app, testCase)
         verify(window)
@@ -66,6 +101,104 @@ TestCase {
         verify(!sidebar.visible)
         window.close()
     }
+    function button(item, text) {
+        if (item.text === text && typeof item.clicked === "function") return item
+        for (const child of item.children) {
+            const result = button(child, text)
+            if (result) return result
+        }
+        return null
+    }
+    function test_confirmationAndPrompt() {
+        const window = createTemporaryObject(app, testCase)
+        window.requestActivate()
+        let calls = 0
+        const dialog = findChild(window, "confirmation")
+        verify(dialog)
+        window.confirm("End process?", "Test action", () => ++calls)
+        tryCompare(dialog, "opened", true)
+        compare(dialog.title, "End process?")
+        compare(calls, 0)
+        mouseClick(button(dialog.contentItem, "Cancel"))
+        tryCompare(dialog, "visible", false)
+        compare(calls, 0)
+        window.confirm("Remove Browser?", "Only a fixture", () => ++calls)
+        tryCompare(dialog, "opened", true)
+        mouseClick(button(dialog.contentItem, "Confirm"))
+        tryCompare(dialog, "visible", false)
+        compare(calls, 1)
+        let saved = ""
+        window.prompt("Rename", "Enter a name", "New name", value => saved = value)
+        tryCompare(dialog, "opened", true)
+        mouseClick(button(dialog.contentItem, "Save"))
+        tryCompare(dialog, "visible", false)
+        compare(saved, "New name")
+        window.close()
+    }
+
+    function test_delayedInventoryAndRemove() {
+        const window = createTemporaryObject(app, testCase, {width:1908, height:1155})
+        window.requestActivate()
+        nativeBridge.deferred = true
+        nativeBridge.navigate("storage/apps")
+        nativeBridge.deferred = false
+        const list = window.scrollView
+        verify(list)
+        wait(50)
+        const apps = []
+        for (let i = 0; i < 67; ++i)
+            apps.push({key:"pacman:test" + i, package:"test" + i, name:"Test " + i,
+                       source:"pacman", bytes:104857600 - i, canRemove:true, builtin:false})
+        nativeBridge.response(nativeBridge.request, JSON.stringify({apps, count:apps.length, total:7025456989}), "")
+        tryVerify(() => list.count > 0 && list.itemAtIndex(0) !== null)
+        wait(100)
+        tryVerify(() => Math.abs(list.headerItem.mapToItem(list, 0, 0).y) <= 1)
+        const refresh = button(list.headerItem, "Refresh")
+        verify(refresh && refresh.mapToItem(list, 0, 0).y >= 0)
+        const remove = button(list.itemAtIndex(0), "Remove")
+        verify(remove && remove.enabled)
+        mouseClick(remove)
+        const dialog = findChild(window, "confirmation")
+        tryCompare(dialog, "opened", true)
+        compare(dialog.title, "Remove Test 0?")
+        compare(nativeBridge.actions.length, 0)
+        mouseClick(button(dialog.contentItem, "Confirm"))
+        tryCompare(dialog, "visible", false)
+        compare(nativeBridge.actions, [["ChangeApp", "pacman:test0", "remove"]])
+        window.close()
+    }
+
+    function test_cacheAndCatalogueActions_data() {
+        return [
+            {tag:"cache", button:"Clear cache", expected:["ClearAppCache", "ryoku:optional"]},
+            {tag:"remove", button:"Remove", expected:["ChangeApp", "ryoku:optional", "remove"]}
+        ]
+    }
+    function test_cacheAndCatalogueActions(data) {
+        const window = createTemporaryObject(app, testCase, {width:1380, height:860})
+        window.requestActivate()
+        nativeBridge.deferred = true
+        nativeBridge.navigate("storage/apps")
+        nativeBridge.deferred = false
+        const apps = [{key:"ryoku:optional", name:"Optional", package:"optional", source:"Ryoku",
+                       bytes:104857600, canRemove:true, builtin:false}]
+        nativeBridge.usage = [{key:apps[0].key, cache:1048576, data:0}]
+        nativeBridge.response(nativeBridge.request, JSON.stringify({apps, count:1, total:apps[0].bytes}), "")
+        const list = window.scrollView
+        tryVerify(() => list.itemAtIndex(0) !== null)
+        const action = button(list.itemAtIndex(0), data.button)
+        tryVerify(() => action.visible && action.enabled && action.height > 0)
+        wait(100)
+        mouseClick(action)
+        const dialog = findChild(window, "confirmation")
+        tryCompare(dialog, "opened", true)
+        compare(nativeBridge.actions.length, 0)
+        mouseClick(button(dialog.contentItem, "Confirm"))
+        tryCompare(dialog, "visible", false)
+        compare(nativeBridge.actions, [data.expected])
+        window.close()
+    }
+
     function test_filterKeepsFocus() {
         const window = createTemporaryObject(app, testCase)
         window.requestActivate()
@@ -98,6 +231,62 @@ TestCase {
         popup.close()
         window.close()
     }
+    function test_resizeEditor_data() {
+        return [{tag:"shrink", full:false}, {tag:"reserve", full:true}]
+    }
+    function test_resizeEditor(data) {
+        nativeBridge.fullVolume = data.full
+        const window = createTemporaryObject(app, testCase, {width:1380, height:860})
+        window.requestActivate()
+        tryCompare(window, "active", true)
+        nativeBridge.navigate("storage/drives")
+        const list = window.scrollView
+        verify(list)
+        wait(100)
+        const options = button(list, "Drive and volume options")
+        verify(options)
+        mouseClick(options)
+        const resize = button(list, "Resize")
+        tryCompare(resize, "enabled", true)
+        wait(400)
+        mouseClick(resize)
+        const editor = findChild(window, "volumeEditor")
+        verify(editor)
+        tryCompare(editor, "opened", true)
+        const size = findChild(editor, "volumeSize")
+        verify(size)
+        if (data.full) {
+            verify(!editor.ready && !size.visible)
+            verify(editor.blocked.includes("11.0 GiB"))
+            verify(editor.blocked.includes("unallocated space"))
+            compare(button(editor.contentItem, "Resize"), null)
+            mouseClick(button(editor.contentItem, "Find large files"))
+            tryCompare(window, "subpage", "folders")
+            compare(nativeBridge.diskRequest, null)
+            window.close()
+            return
+        }
+        const submit = button(editor.contentItem, "Resize")
+        verify(submit)
+        verify(!submit.enabled)
+        size.forceActiveFocus()
+        size.selectAll()
+        keyClick(Qt.Key_8)
+        keyClick(Qt.Key_0)
+        compare(size.text, "80")
+        compare(editor.target, 80 * nativeBridge.gib)
+        verify(editor.ready)
+        tryVerify(() => button(editor.contentItem, "Resize")?.enabled === true)
+        compare(nativeBridge.diskRequest, null)
+        mouseClick(button(editor.contentItem, "Resize"))
+        tryVerify(() => nativeBridge.diskRequest !== null)
+        compare(nativeBridge.diskRequest.action, "resize")
+        compare(nativeBridge.diskRequest.disk, "test-drive")
+        compare(nativeBridge.diskRequest.id, "partition")
+        compare(nativeBridge.diskRequest.target, 80 * nativeBridge.gib)
+        window.close()
+    }
+
     function test_resourceSearch() {
         const devices = [{key:"memory", name:"Memory"}, {key:"disk:sda", name:"sda"}]
         compare(Pages.search("memory", devices)[0].key, "performance/memory")

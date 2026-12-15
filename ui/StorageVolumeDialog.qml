@@ -6,6 +6,7 @@ import "Format.js" as F
 
 Dialog {
     id: dialog
+    objectName: "volumeEditor"
 
     required property var drives
     required property var report
@@ -17,7 +18,9 @@ Dialog {
     readonly property double gib: 1024 * mib
     readonly property bool create: task === "create"
     readonly property bool format: task === "format"
-    readonly property bool sizing: create || task === "resize"
+    readonly property string blocked: task === "resize" ? drives.resizeBlock(disk, region) : ""
+    readonly property bool offerScan: !!blocked && !!region.shrinkReserve && !!region.mounts?.length
+    readonly property bool sizing: create || (task === "resize" && !blocked)
     readonly property double minimum: create ? 64 * mib : region.min
     readonly property double maximum: create ? region.size : region.max
     readonly property string subject: drives.regionName(region)
@@ -48,7 +51,7 @@ Dialog {
             return "This file system allows at most " + limit + " bytes."
         return ""
     }
-    readonly property bool ready: !nameError && (!sizing || (target >= minimum && target <= maximum))
+    readonly property bool ready: !blocked && !nameError && (!sizing || (target >= minimum && target <= maximum))
         && (task !== "resize" || Math.abs(delta) >= mib)
         && (!(create || format) || !!fs)
         && (!format || (!!requiredName && typed.text === requiredName))
@@ -92,9 +95,11 @@ Dialog {
 
     parent: QQ.Overlay.overlay
     dialogWidth: 560
-    title: create ? "New volume" : task === "letter" ? "Drive letter for " + subject : verb + " " + subject + (format ? "?" : "")
-    actions: [{text: "Cancel"}, {text: verb, kind: format ? "danger" : "gold", enabled: ready}]
+    title: blocked ? "Cannot resize " + subject : create ? "New volume" : task === "letter" ? "Drive letter for " + subject : verb + " " + subject + (format ? "?" : "")
+    actions: blocked ? (offerScan ? [{text: "Close"}, {text: "Find large files", kind: "gold"}] : [{text: "Close"}])
+                     : [{text: "Cancel"}, {text: verb, kind: format ? "danger" : "gold", enabled: ready}]
     onActionTriggered: index => {
+        if (index === 1 && offerScan) drives.scanRequested(region.mounts[0])
         if (index !== 1 || !ready) return
         const fields = {}
         if (sizing) fields.target = target
@@ -134,6 +139,8 @@ Dialog {
                     case "format": return "All files on " + dialog.region.device + " (" + F.bytes(dialog.region.size)
                         + ") will be erased. This cannot be undone."
                     default:
+                        if (dialog.blocked) return dialog.blocked
+                        if (!dialog.target) return "Enter a size within the range below."
                         if (dialog.target && dialog.delta < 0) return "Frees " + F.bytes(-dialog.delta) + " as unallocated space."
                         if (dialog.delta > 0) return "Adds " + F.bytes(dialog.delta) + " from the adjacent unallocated space."
                         return "Choose the new volume size. Growing a volume requires unallocated space directly after it."
@@ -164,6 +171,7 @@ Dialog {
                 }
                 TextField {
                     id: sizeInput
+                    objectName: "volumeSize"
                     Layout.preferredWidth: 128
                     label: "Size in GiB"
                     text: dialog.gibText(dialog.region.size)
@@ -175,7 +183,7 @@ Dialog {
             BodyText {
                 visible: dialog.sizing
                 color: dialog.target ? Lithic.fg2 : Lithic.jasper
-                text: "Choose between " + F.bytes(dialog.minimum) + " and " + F.bytes(dialog.maximum) + "."
+                text: "Choose between " + dialog.gibText(dialog.minimum) + " and " + dialog.gibText(dialog.maximum) + " GiB."
                     + (dialog.task === "resize" && dialog.region.offline ? " The volume will be closed. Save your work and close its files first." : "")
                     + (dialog.task === "resize" && dialog.region.system ? " Keep this computer plugged in and back up important files." : "")
             }

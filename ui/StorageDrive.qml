@@ -17,7 +17,6 @@ Slab {
     readonly property bool volume: region?.kind === "volume"
     readonly property bool writable: !!region && !region.system && !disk.readOnly
     readonly property bool canFormat: writable && ["volume", "raw", "swap", "locked"].includes(region.kind)
-    readonly property bool canResize: volume && !disk.readOnly && !region.fixed && (region.min < region.size || region.max > region.size)
     readonly property bool formattable: !!drives.report?.filesystems?.length
     readonly property bool running: drives.running?.disk === disk.id && !!drives.running
 
@@ -98,9 +97,8 @@ Slab {
                 const lines = [[card.drives.filesystems[r.fs]?.label || r.fs, r.device, card.path || (card.volume ? "Not open" : ""),
                     r.system ? "In use by Ryoku" : ""].filter(Boolean).join(" · ")]
                 if (r.used) lines.push(F.bytes(r.available) + " free · " + F.percent(100 * r.used / r.size) + " of " + F.bytes(r.size) + " used")
-                if (r.fixed) lines.push(r.fixed)
-                else if (card.volume && !card.canResize && !card.disk.readOnly)
-                    lines.push("The files need this much space and no unallocated space follows the volume.")
+                const reason = card.volume ? card.drives.resizeBlock(card.disk, r) : r.fixed
+                if (reason) lines.push(reason)
                 return lines.join("\n")
             }
             Grid {
@@ -155,7 +153,7 @@ Slab {
                 Action {
                     text: "Resize"
                     visible: card.volume
-                    enabled: !card.busy && card.canResize
+                    enabled: !card.busy
                     onClicked: card.drives.edit("resize", card.disk, current.r)
                 }
                 Action {

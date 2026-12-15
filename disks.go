@@ -52,6 +52,8 @@ type Region struct {
 	Max    uint64 `json:"max"`
 	// Why the size cannot change. Empty when it can.
 	Fixed string `json:"fixed"`
+	// Free space kept beyond the used bytes when shrinking is supported.
+	ShrinkReserve uint64 `json:"shrinkReserve"`
 	// The volume is unmounted for the length of a resize.
 	Offline  bool `json:"offline"`
 	CanCheck bool `json:"canCheck"`
@@ -260,9 +262,13 @@ func region(p udProps, rules map[string]resizeRule, checks map[string]bool) Regi
 		r.Fixed = "This Btrfs volume spans several drives."
 	case len(r.Mounts) == 0:
 		r.Fixed = "Mount the volume first, so the space it needs can be read."
+	case r.System && rule.mode&(onlineShrink|onlineGrow) == 0:
+		r.Fixed = "Resizing requires unmounting this volume. Ryoku is using it."
 	default:
 		if rule.mode&(onlineShrink|offlineShrink) != 0 && !(r.System && rule.mode&onlineShrink == 0) {
-			r.Min = min(r.Size, shrinkFloor(r.Used))
+			floor := shrinkFloor(r.Used)
+			r.ShrinkReserve = floor - r.Used
+			r.Min = min(r.Size, floor)
 		}
 		r.Offline = rule.mode&onlineShrink == 0
 	}
@@ -322,9 +328,13 @@ func diskList(objects udObjects, rules map[string]resizeRule, checks map[string]
 			free := unallocated(d.Size, d.Regions, d.Table == "gpt")
 			for i := range d.Regions {
 				r := &d.Regions[i]
+				mode := rules[r.FS].mode
+				if r.Fixed != "" || mode&onlineGrow == 0 && (r.System || mode&offlineGrow == 0) {
+					continue
+				}
 				end := r.Offset + r.Size
 				for _, f := range free {
-					if r.Fixed == "" && f.Offset >= end && f.Offset-end < mebibyte {
+					if f.Offset >= end && f.Offset-end < mebibyte {
 						r.Max = f.Offset + f.Size - r.Offset
 					}
 				}

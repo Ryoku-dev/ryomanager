@@ -39,6 +39,17 @@ PageView {
         selected = Object.assign({}, selected, {[disk.id]: region.offset})
     }
 
+    function resizeBlock(disk, region) {
+        if (disk.readOnly) return "This drive is read-only."
+        if (region.fixed) return region.fixed
+        if (region.min < region.size || region.max > region.size) return ""
+        const shrink = region.shrinkReserve
+            ? "Free up space and refresh to shrink this volume. RyoManager currently needs "
+                + F.bytes(region.shrinkReserve) + " free after shrinking."
+            : "This file system cannot shrink while in use."
+        return shrink + " Growing requires unallocated space directly after the volume."
+    }
+
     function refresh() {
         if (reading) {
             again = true
@@ -124,6 +135,7 @@ PageView {
                 eject: subject + " can be unplugged now.",
                 check: subject + " has no errors.",
                 repair: subject + " is repaired.",
+                resize: subject + " was resized.",
                 setup: subject + " is empty. Create a volume in the unallocated space.",
                 delete: subject + " is deleted. Its space is unallocated.",
                 create: (args.name || "The new volume") + (args.letter ? " (" + args.letter + ":)" : "") + " is ready."

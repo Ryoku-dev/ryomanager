@@ -61,7 +61,7 @@ Column {
                 }
             }
             Plaque {
-                visible: row.core ? !!row.app.update : row.own
+                visible: !!row.app.update || (row.own && !row.core && !row.app.canRemove)
                 kind: row.app.update ? "tonal" : "quiet"
                 small: true
                 glyph: row.app.update ? "download" : "open_in_new"
@@ -73,7 +73,7 @@ Column {
                 }
             }
             Plaque {
-                visible: !row.core && !row.own && row.app.canRemove
+                visible: !row.core && row.app.canRemove
                 enabled: row.canAct
                 busy: row.pending && !row.host.clearing
                 kind: "quiet"

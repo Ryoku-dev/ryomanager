@@ -1,20 +1,65 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestInventoryDeduplicatesPackages(t *testing.T) {
-	native := []appRecord{{ID: "editor.desktop", Package: "editor", Installed: true, Update: true, Bytes: 25}, {ID: "absent", Package: "absent", Bytes: 700}}
+func TestCatalogueKeysAndLaunchers(t *testing.T) {
+	// A catalogue ID names the app to ryoku-host. Launcher names and package
+	// names can both differ, and command-line apps have no launcher at all.
+	var catalogue []appRecord
+	if err := json.Unmarshal([]byte(`[
+		{"id":"ryoni","name":"Ryoni","desktop_id":"ryoku-ryoni.desktop","package":"ryoni","installed":true,"removable":true,"size_bytes":10},
+		{"id":"ryoport","name":"Ryoport","desktop_id":"dev.ryoku.ryoport.desktop","package":"ryoport","installed":true,"checkout":true,"update":true,"size_bytes":20},
+		{"id":"prowl","name":"Prowl","package":"prowl-engine","installed":true,"removable":true,"size_bytes":30},
+		{"id":"ryotunes","desktop_id":"ryotunes.desktop","package":"ryotunes"},
+		{"desktop_id":"legacy.desktop","package":"legacy","installed":true,"removable":true}
+	]`), &catalogue); err != nil {
+		t.Fatal(err)
+	}
 	desktop := []appRecord{
-		{ID: "editor", Source: "pacman", Package: "editor", Bytes: 25},
-		{ID: "paint", Package: "graphics", Bytes: 64, Source: "pacman"},
-		{ID: "photo", Package: "graphics", Bytes: 64, Source: "pacman"},
-		{ID: "internal", Hidden: true, Bytes: 100},
-		{ID: "personal", Name: "Personal", Source: "local"},
+		{DesktopID: "ryoku-ryoni", Source: "local", Name: "Extra Ryoni", Bytes: 10},
+		{DesktopID: "other.desktop", Source: "pacman", Package: "prowl-engine", Bytes: 30},
+	}
+	got, known := inventory(catalogue, desktop)
+	if got.Count != 4 || got.Total != 60 || got.Updates != 1 || len(known) != 5 {
+		t.Fatalf("inventory = %+v, keys = %+v", got, known)
+	}
+	if got.Apps[0].Key != "ryoku:prowl" || got.Apps[0].Name != "Prowl" || got.Apps[2].Name != "Ryoni" {
+		t.Fatalf("unexpected names or keys: %+v", got.Apps)
+	}
+	for _, tc := range []struct{ id, verb, want string }{
+		{"ryoni", "remove", "/usr/bin/pkexec /usr/bin/ryoku-host apps --stdin-cancel ryoku remove ryoni"},
+		{"ryoport", "update", "ryoku apps checkout --stdin-cancel update ryoport"},
+		{"prowl", "remove", "/usr/bin/pkexec /usr/bin/ryoku-host apps --stdin-cancel ryoku remove prowl"},
+		{"ryotunes", "install", "/usr/bin/pkexec /usr/bin/ryoku-host apps --stdin-cancel ryoku install ryotunes"},
+		{"legacy", "remove", "/usr/bin/pkexec /usr/bin/ryoku-host apps --stdin-cancel ryoku remove legacy"},
+	} {
+		args, err := known["ryoku:"+tc.id].command(tc.verb)
+		if err != nil || strings.Join(args, " ") != tc.want {
+			t.Errorf("%s %s: %q, %v", tc.verb, tc.id, args, err)
+		}
+	}
+	data, cache := appFolders("/h", known["ryoku:ryoni"], map[string][]string{
+		"/h/.config": {"Ryoni", "ryoku-ryoni", "other"}, "/h/.cache": {"ryoku-ryoni"},
+	})
+	if len(data) != 2 || len(cache) != 1 || cache[0] != "/h/.cache/ryoku-ryoni" {
+		t.Fatalf("launcher folders: %v %v", data, cache)
+	}
+}
+
+func TestInventoryDeduplicatesPackages(t *testing.T) {
+	native := []appRecord{{DesktopID: "editor.desktop", Package: "editor", Installed: true, Update: true, Bytes: 25}, {DesktopID: "absent", Package: "absent", Bytes: 700}}
+	desktop := []appRecord{
+		{DesktopID: "editor", Source: "pacman", Package: "editor", Bytes: 25},
+		{DesktopID: "paint", Package: "graphics", Bytes: 64, Source: "pacman"},
+		{DesktopID: "photo", Package: "graphics", Bytes: 64, Source: "pacman"},
+		{DesktopID: "internal", Hidden: true, Bytes: 100},
+		{DesktopID: "personal", Name: "Personal", Source: "local"},
 	}
 	got, known := inventory(native, desktop)
 	if got.Count != 3 || got.Total != 89 || got.Unknown != 1 || got.Updates != 1 || got.Apps[0].Package != "graphics" || got.Apps[1].Source != "Ryoku" {
@@ -27,12 +72,15 @@ func TestInventoryDeduplicatesPackages(t *testing.T) {
 
 func TestDesktopComponentsStayBuiltIn(t *testing.T) {
 	for _, name := range []string{"ryostore", "ryomanager"} {
-		for _, catalogue := range []bool{false, true} {
+		for _, source := range []string{"catalogue", "launcher only", "package"} {
 			var ryoku, desktop []appRecord
-			if catalogue {
-				ryoku = []appRecord{{ID: name, Installed: true, Removable: true}}
-			} else {
-				desktop = []appRecord{{ID: name + ".desktop", Source: "pacman", Package: name}}
+			switch source {
+			case "catalogue":
+				ryoku = []appRecord{{ID: name, DesktopID: name + ".desktop", Installed: true, Removable: true}}
+			case "launcher only":
+				ryoku = []appRecord{{DesktopID: name + ".desktop", Installed: true, Removable: true}}
+			case "package":
+				desktop = []appRecord{{DesktopID: name + ".desktop", Source: "pacman", Package: name}}
 			}
 			got, known := inventory(ryoku, desktop)
 			if len(got.Apps) != 1 || !got.Apps[0].Builtin || got.Apps[0].CanRemove {
@@ -101,14 +149,14 @@ func TestAppFolders(t *testing.T) {
 	listing := map[string][]string{
 		"/h/.config": {"Code", "codex", "fonts"}, "/h/.cache": {"code", "Icons"}, "/h/.local/share": {"org.x.Player", "player"},
 	}
-	data, cache := appFolders("/h", appRecord{ID: "code", Package: "code", Name: "Code"}, listing)
+	data, cache := appFolders("/h", appRecord{DesktopID: "code", Package: "code", Name: "Code"}, listing)
 	if len(data) != 1 || data[0] != "/h/.config/Code" || len(cache) != 1 || cache[0] != "/h/.cache/code" {
 		t.Fatal(data, cache)
 	}
-	if data, _ = appFolders("/h", appRecord{ID: "org.x.Player.desktop", Package: "xplayer", Name: "X"}, listing); len(data) != 2 {
+	if data, _ = appFolders("/h", appRecord{DesktopID: "org.x.Player.desktop", Package: "xplayer", Name: "X"}, listing); len(data) != 2 {
 		t.Fatal(data)
 	}
-	if data, cache = appFolders("/h", appRecord{ID: "fonts", Package: "icons", Name: ""}, listing); len(data)+len(cache) != 0 {
+	if data, cache = appFolders("/h", appRecord{DesktopID: "fonts", Package: "icons", Name: ""}, listing); len(data)+len(cache) != 0 {
 		t.Fatal("matched a shared folder", data, cache)
 	}
 }

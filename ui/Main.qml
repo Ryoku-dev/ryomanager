@@ -197,7 +197,7 @@ Window {
         RegSheet { visible: manager.tone.engraved; anchors.fill: parent }
         Masthead { id: masthead; width: parent.width }
         Label {
-            id: title
+            id: pageHeading
             visible: !masthead.hero
             x: 24
             y: masthead.height + 4
@@ -210,7 +210,7 @@ Window {
         Loader {
             id: stage
             enabled: !manager.drawerOpen
-            y: title.visible ? title.y + title.height + 4 : masthead.height
+            y: pageHeading.visible ? pageHeading.y + pageHeading.height + 4 : masthead.height
             width: parent.width
             height: parent.height - y - 8
             onStatusChanged: if (status === Loader.Error) manager.notify("Could not load " + manager.page.name)
@@ -243,25 +243,27 @@ Window {
 
     Dialog {
         id: question
-        property var done
+        objectName: "confirmation"
+        property var callback
         property bool editing
         property string requiredText
         property string description
         function show(heading, message, action, edit, required, initial) {
-            title = heading
-            description = message
-            done = action
-            editing = edit
-            requiredText = required
+            question.title = heading
+            question.description = message
+            question.callback = action
+            question.editing = edit
+            question.requiredText = required
             input.text = initial
             open()
         }
+        onClosed: question.callback = null
         onOpened: if (input.visible) { input.forceActiveFocus(); input.selectAll() }
         actions: [{text:"Cancel"}, {text:editing ? "Save" : "Confirm", kind:editing ? "gold" : "danger",
                                     enabled:!requiredText || input.text === requiredText}]
         onActionTriggered: index => {
             if (index !== 1 || (requiredText && input.text !== requiredText)) return
-            const action = done
+            const action = question.callback
             if (editing) action(input.text)
             else action()
         }

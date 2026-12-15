@@ -273,13 +273,18 @@ Item {
             }
             TaskList {
                 visible: page.blocked.length > 0
-                Layout.preferredHeight: Math.min(page.height < 440 ? 47 : page.height * 0.19, page.blocked.length * 53)
+                // the estimates fit Lithic's rows; a taller row in another style still shows whole
+                Layout.preferredHeight: Math.min(page.height < 440 ? Math.max(47, Lithic.style.size.rowHeight) : page.height * 0.19,
+                                                 Math.max(page.blocked.length * 53, contentHeight))
                 Layout.fillWidth: true
                 model: page.blocked
                 enabled: !page.working
                 delegate: DataRow {
                     required property string modelData
+                    required property int index
                     width: ListView.view.width - 10
+                    first: index === 0
+                    last: index === page.blocked.length - 1
                     title: modelData
                     value: "Unblock"
                     interactive: true

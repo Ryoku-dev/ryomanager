@@ -181,11 +181,14 @@ PageView {
     }
     Panel {
         visible: !!page.display?.rowTitle
+        rows: true
         Repeater {
             model: page.display?.rows.length || 0
             DataRow {
                 required property int index
                 readonly property var row: page.display?.rows[index]
+                first: index === 0
+                last: index === (page.display?.rows.length ?? 0) - 1
                 title: row?.title || ""
                 detail: row?.detail || ""
                 value: row?.value || ""
@@ -205,25 +208,24 @@ PageView {
     }
     Panel {
         visible: !!page.display
+        rows: true
         Repeater {
             model: page.display?.leaders.length || 0
-            RowLayout {
+            DataRow {
                 required property int index
                 readonly property var leader: page.display?.leaders[index]
-                Layout.fillWidth: true
-                spacing: LithicTokens.space.s3
-                ProcessIcon {
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
+                first: index === 0
+                last: index === (page.display?.leaders.length ?? 0) - 1
+                title: leader?.group.name || ""
+                detail: leader?.group.subtitle || ""
+                value: leader?.value || ""
+                interactive: true
+                onClicked: if (leader) manager.openGroup(leader.group.key)
+                leading: ProcessIcon {
+                    width: 24
+                    height: 24
                     group: leader?.group
                     cache: page.icons
-                }
-                DataRow {
-                    title: leader?.group.name || ""
-                    detail: leader?.group.subtitle || ""
-                    value: leader?.value || ""
-                    interactive: true
-                    onClicked: if (leader) manager.openGroup(leader.group.key)
                 }
             }
         }

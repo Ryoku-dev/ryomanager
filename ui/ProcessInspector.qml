@@ -231,11 +231,14 @@ PageView {
     Panel {
         visible: pane.windows.length > 0
         title: "Windows  ·  " + pane.windows.length
+        rows: true
         Repeater {
             model: pane.windows.length
             delegate: DataRow {
                 required property int index
                 readonly property var win: pane.windows[index]
+                first: index === 0
+                last: index === pane.windows.length - 1
                 title: win?.title || win?.appId || ""
                 detail: win ? win.workspace + " · " + win.output : ""
             }
@@ -244,14 +247,17 @@ PageView {
     Panel {
         visible: !pane.member && pane.targets.length > 0
         title: "Members  ·  " + pane.targets.length
+        rows: true
         TaskList {
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(320, pane.targets.length * 64)
+            Layout.preferredHeight: Math.min(320, Math.max(pane.targets.length * 64, contentHeight))
             model: pane.member ? 0 : pane.targets.length
             delegate: DataRow {
                 required property int index
                 readonly property var proc: pane.targets[index]
                 width: ListView.view.width - 10
+                first: index === 0
+                last: index === pane.targets.length - 1
                 title: proc?.name || ""
                 detail: "PID " + (proc?.pid ?? "")
                 value: F.percent(proc?.cpu)

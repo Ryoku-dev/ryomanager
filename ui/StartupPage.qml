@@ -197,15 +197,24 @@ PageView {
                 text: "Every application can read this variable after you sign in. Keep passwords and keys out of it."
             }
             Field { id: valueField; visible: editor.variable; label: "Value" }
-            Repeater {
-                model: editor.variable || !editor.input ? [] : startup.choices.filter(
-                    c => c.name.toLowerCase().includes(editor.input.toLowerCase()) && c.command !== editor.input).slice(0, 3)
-                DataRow {
-                    required property var modelData
-                    title: modelData.name.slice(0, 28)
-                    value: modelData.command.slice(0, 24)
-                    interactive: true
-                    onClicked: nameField.text = modelData.command
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: suggestions.count > 0
+                spacing: Lithic.style.look.engraved ? 10 : Lithic.style.size.settingsRowGap
+                Repeater {
+                    id: suggestions
+                    model: editor.variable || !editor.input ? [] : startup.choices.filter(
+                        c => c.name.toLowerCase().includes(editor.input.toLowerCase()) && c.command !== editor.input).slice(0, 3)
+                    DataRow {
+                        required property var modelData
+                        required property int index
+                        first: index === 0
+                        last: index === suggestions.count - 1
+                        title: modelData.name.slice(0, 28)
+                        value: modelData.command.slice(0, 24)
+                        interactive: true
+                        onClicked: nameField.text = modelData.command
+                    }
                 }
             }
         }

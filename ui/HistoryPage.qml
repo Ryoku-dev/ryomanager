@@ -426,12 +426,15 @@ PageView {
     SectionTitle { id: eventHeading; text: "Events"; index: 3; total: page.visibleSections; visible: !!page.points.length }
     Panel {
         visible: !!page.points.length
+        rows: true
+        spacingInside: LithicTokens.space.s2
         Field { id: filter; placeholderText: "Search recent events" }
         ListView {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(contentHeight, 370)
             visible: count > 0
             clip: true
+            spacing: Lithic.style.look.engraved ? 0 : Lithic.style.size.settingsRowGap
             model: page.events.length
             reuseItems: true
             ScrollRail {
@@ -442,6 +445,8 @@ PageView {
                 required property int index
                 readonly property var entry: page.events[index]
                 width: ListView.view.width - LithicTokens.space.s3
+                first: index === 0
+                last: index === page.events.length - 1
                 title: (entry?.kind === "warning" ? "Warning · " : "") + (entry?.label || "")
                 detail: entry ? page.stamp(entry.time) : ""
                 value: entry?.time === page.timestamp ? "Selected" : ""

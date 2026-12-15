@@ -5,6 +5,10 @@ import Lithic
 ColumnLayout {
     id: panel
     property string title: ""
+    // it holds a run of DataRows: outside Lithic they lie on planes of their own, so the slab
+    // draws no card and gives them its whole width, and they stand the style's gap apart
+    property bool rows: false
+    readonly property bool _grouped: rows && slab.rowGroup
     property alias inset: slab.inset
     property alias spacingInside: form.spacing
     default property alias contents: form.data
@@ -23,7 +27,9 @@ ColumnLayout {
         ColumnLayout {
             id: form
             width: parent.width
-            spacing: LithicTokens.space.s2
+            spacing: panel._grouped ? Lithic.style.size.settingsRowGap : LithicTokens.space.s2
         }
     }
+    Binding { target: slab; property: "group"; value: true; when: panel.rows }
+    Binding { target: slab; property: "inset"; value: 0; when: panel._grouped }
 }

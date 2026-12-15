@@ -86,6 +86,9 @@ Item {
             visible: !!text
             text: row.value
             numeric: true
+            // a row's trailing value takes Material's trailing ink, onSurfaceVariant, at body size:
+            // labelSmall made a reading such as a temperature, the point of the row, hard to read
+            typeRole: row._ruled ? "body" : "detail"
             Layout.maximumWidth: line.width * 0.49
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignRight

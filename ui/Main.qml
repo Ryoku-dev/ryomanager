@@ -276,14 +276,31 @@ Window {
             Field { id: input; visible: question.editing || !!question.requiredText }
         }
     }
+    // Material draws the notice as its snackbar: inverse surface, corner 4, 12 from the window,
+    // growing from 0.8 as it fades in. It keeps five lines, not Material's two, so a long backend
+    // error still reads whole
     Slab {
+        id: notice
+        readonly property bool snackbar: Lithic.style.id === "material"
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 22
+        anchors.bottomMargin: snackbar ? 12 : 22
         width: Math.min(manager.width - 48, 540)
-        fill: Lithic.stone4
-        visible: toastTimer.running
-        Label { id: toastText; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 5 }
+        fill: snackbar ? Lithic.paint("snackbar") : Lithic.stone4
+        inset: snackbar ? Lithic.style.size.placardInset : Lithic.style.size.slabInset
+        Binding on cut { when: notice.snackbar; value: Lithic.style.corner.snackbar }
+        opacity: toastTimer.running ? 1 : 0
+        scale: toastTimer.running || !snackbar ? 1 : 0.8
+        visible: opacity > 0
+        ChiselNumberBehavior on opacity { enabled: notice.snackbar; duration: Lithic.style.motion.effects }
+        ChiselNumberBehavior on scale { enabled: notice.snackbar; duration: Lithic.style.motion.spatialFast }
+        Label {
+            id: toastText
+            width: parent.width
+            wrapMode: Text.Wrap
+            maximumLineCount: 5
+            ink: notice.snackbar ? Lithic.paint("snackbarInk") : Lithic.fg
+        }
         Timer { id: toastTimer; interval: 5500 }
         TapHandler { onTapped: toastTimer.stop() }
     }

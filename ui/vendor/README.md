@@ -1,4 +1,4 @@
-Lithic comes from Ryoku-dev/ryoku at 839370798493c83200e880909486d669040ac105.
+Lithic comes from Ryoku-dev/ryoku at 47f719234b6f503041aec4efd28973f21247ad5e.
 Run `docs/lithic/library/qml/install.sh "$PWD/ui/vendor/qml"` from the
 RyoManager checkout using the script in the desktop source tree to refresh it.
 The module uses the project's GPLv3 license. The bundled font licenses are

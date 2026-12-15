@@ -2,22 +2,28 @@ import QtQuick
 import QtQuick.Layouts
 import Lithic
 
-Slab {
+ColumnLayout {
     id: panel
     property string title: ""
+    property alias inset: slab.inset
+    property alias spacingInside: form.spacing
     default property alias contents: form.data
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    inset: 16
-    ColumnLayout {
-        id: form
-        width: parent.width
-        spacing: 10
-        Label {
-            visible: !!panel.title
-            Layout.fillWidth: true
-            typeRole: "group"
-            text: panel.title
+    spacing: Lithic.style.size.slabTitleGap
+
+    SectionTitle {
+        visible: !!panel.title
+        text: panel.title
+    }
+    Slab {
+        id: slab
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        ColumnLayout {
+            id: form
+            width: parent.width
+            spacing: LithicTokens.space.s2
         }
     }
 }

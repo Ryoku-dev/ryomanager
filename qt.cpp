@@ -6,6 +6,8 @@
 #include <QFileSystemWatcher>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -18,9 +20,16 @@ extern "C" void goCall(int, char *, char *);
 
 class Bridge : public QObject {
     Q_OBJECT
+    Q_PROPERTY(bool showGloss READ showGloss NOTIFY appearanceChanged)
     Q_CLASSINFO("D-Bus Interface", "dev.ryoku.ryomanager")
 public:
     QQuickWindow *window = nullptr;
+    bool showGloss() const {
+        QFile shell(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/ryoku/shell.json");
+        if (!shell.open(QFile::ReadOnly))
+            return true;
+        return QJsonDocument::fromJson(shell.readAll()).object().value("showJapaneseGloss").toBool(true);
+    }
 
     Q_INVOKABLE void call(int id, const QString &method, const QString &arguments) {
         goCall(id, method.toUtf8().data(), arguments.toUtf8().data());

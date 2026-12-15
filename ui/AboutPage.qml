@@ -4,7 +4,6 @@ import Lithic
 
 PageView {
     id: about
-    property string version: ""
     property var status: null
     property bool busy: false
     property string message: ""
@@ -23,37 +22,35 @@ PageView {
             message = error
         })
     }
-    Component.onCompleted: {
-        manager.call("Version", [], result => version = result)
-        check(false)
-    }
+    Component.onCompleted: check(false)
 
-    RowLayout {
-        Layout.fillWidth: true
-        ColumnLayout {
-            BodyText { typeRole: "title"; text: "RyoManager" }
-            BodyText { text: "Manage what this computer runs, stores and connects to." }
-            BodyText { muted: true; text: about.version + "   ·   Qt Quick   ·   GPL-3.0" }
-        }
-        Plate { about: true }
+    PageHeader {
+        title: "RyoManager"
+        lead: "Manage what this computer runs, stores and connects to."
+        stateLine: "Version " + manager.version
+        facts: [{label:"Interface", value:"Qt Quick"}, {label:"License", value:"GPL-3.0"}]
     }
+    SectionTitle { text: "Updates"; index: 1; total: 3 }
     Panel {
-        title: "Updates"
-        DataRow {
+        spacingInside: 0
+        SettingRow {
+            Layout.fillWidth: true
+            first: true
             title: "Installed package"
             detail: about.status?.channel || "Ryoku repository"
-            value: about.status?.version || "—"
+            Label { numeric: true; text: about.status?.version || "—" }
         }
-        BodyText { text: about.message }
-        BodyText {
-            visible: !!about.status?.installed && !about.status.packaged
-            text: "This local build stays unchanged when you update the installed package."
-            muted: true
-        }
-        Flow {
+        SettingRow {
             Layout.fillWidth: true
-            spacing: 10
-            Action { text: "Check for updates"; enabled: !about.busy; onClicked: about.check(false) }
+            title: "RyoManager updates"
+            detail: about.message
+            Action {
+                text: "Check for updates"
+                glyph: "refresh"
+                kind: "quiet"
+                enabled: !about.busy
+                onClicked: about.check(false)
+            }
             Action {
                 text: "Update"
                 primary: true
@@ -61,17 +58,46 @@ PageView {
                 enabled: !about.busy
                 onClicked: about.check(true)
             }
-            Action { text: "System updates"; onClicked: manager.call("OpenSettings", ["updates"]) }
+        }
+        SettingRow {
+            Layout.fillWidth: true
+            title: "System updates"
+            detail: about.status?.installed && !about.status.packaged
+                ? "Updating the installed package leaves this local build unchanged." : "Manage updates for the whole desktop."
+            Action {
+                text: "Open Settings"
+                kind: "quiet"
+                glyph: "open_in_new"
+                onClicked: manager.call("OpenSettings", ["updates"])
+            }
         }
     }
+    SectionTitle { text: "History and privacy"; index: 2; total: 3 }
     Panel {
-        title: "History and privacy"
-        BodyText { text: "While RyoManager runs, it can store readings, events and the busiest process names on this device for up to 30 days." }
-        Action { text: "Manage recording"; onClicked: manager.navigate("history") }
+        SettingRow {
+            Layout.fillWidth: true
+            first: true
+            title: "Local history"
+            detail: "While RyoManager runs, it can store readings, events and the busiest process names on this device for up to 30 days."
+            Action { text: "Manage recording"; kind: "quiet"; glyph: "history"; onClicked: manager.navigate("history") }
+        }
     }
+    SectionTitle { text: "Ryoku commands"; index: 3; total: 3 }
     Panel {
-        title: "Ryoku commands"
         BodyText { text: "Use Super+K to find RyoManager commands. Reports omit file paths, window titles and command lines." }
-        BodyText { muted: true; text: "ryoku-manager --help\nryoku agent search ryomanager" }
+        Repeater {
+            model: ["ryoku-manager --help", "ryoku agent search ryomanager"]
+            SettingRow {
+                id: command
+                required property string modelData
+                Layout.fillWidth: true
+                title: modelData
+                IconButton {
+                    accessibleName: "Copy " + command.modelData
+                    glyph: "content_copy"
+                    onClicked: { manager.copy(command.modelData); manager.notify("Command copied") }
+                }
+            }
+        }
     }
 }

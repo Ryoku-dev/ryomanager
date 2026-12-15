@@ -73,7 +73,6 @@ Panel {
                      : "Choose an hour to inspect its peak."
     }
 
-    title: "Hourly peaks · " + label
     onMetricChanged: if (generation) { loading = true; peaks = []; load() }
     Component.onCompleted: load()
     Timer { id: refresh; interval: 60000; onTriggered: map.load() }

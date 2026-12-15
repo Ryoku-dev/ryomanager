@@ -138,11 +138,15 @@ PageView {
         Action { text: "Force stop"; enabled: !pane.locked; danger: true; onClicked: pane.requestEnd(true) }
         Action {
             text: "Open location"
+            kind: "quiet"
+            glyph: "folder_open"
             enabled: !pane.locked && !!(pane.lead?.exe || pane.lead?.cwd)
             onClicked: manager.call("OpenLocation", [pane.lead.pid, pane.lead.startTime])
         }
         Action {
             text: "Copy command"
+            kind: "quiet"
+            glyph: "content_copy"
             enabled: !!pane.lead?.command
             onClicked: {
                 manager.copy(pane.lead.command)
@@ -152,7 +156,7 @@ PageView {
     }
     RowLayout {
         Layout.fillWidth: true
-        BodyText { text: "Nice value"; muted: true }
+        BodyText { text: "Nice value"; typeRole: "row" }
         Stepper {
             id: priority
             accessibleName: "Nice value"

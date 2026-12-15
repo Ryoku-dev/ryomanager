@@ -118,7 +118,7 @@ Item {
         onTriggered: page.refresh()
     }
     Shortcut { sequences: [StandardKey.Find]; onActivated: { page.select(null); filter.forceActiveFocus() } }
-    Shortcut { sequence: "Escape"; enabled: !!page.current; onActivated: page.select(null) }
+    Shortcut { sequence: "Escape"; enabled: !!page.current && !manager.drawerOpen; onActivated: page.select(null) }
 
     RowLayout {
         anchors.fill: parent
@@ -126,12 +126,21 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 20
+            Layout.margins: 24
+            Layout.topMargin: 8
+            Layout.bottomMargin: page.height < 440 ? 8 : 24
+            Layout.rightMargin: page.current ? 0 : 24
             visible: !page.current || !page.compact
-            spacing: 12
+            spacing: page.height < 440 ? LithicTokens.space.s2 : LithicTokens.space.s3
             RowLayout {
                 Layout.fillWidth: true
                 visible: page.loaded
+                spacing: LithicTokens.space.s3
+                Glyph {
+                    name: page.alerts ? "warning" : page.flagged ? "info" : "verified_user"
+                    ink: page.alerts ? Lithic.jasper : page.flagged ? Lithic.amber : Lithic.jade
+                    size: 24
+                }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 3
@@ -152,6 +161,8 @@ Item {
                 Action {
                     visible: page.flagged > 0
                     text: "Review"
+                    kind: "quiet"
+                    glyph: "arrow_forward"
                     onClicked: {
                         filter.text = ""
                         page.view = 1
@@ -162,80 +173,107 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
-                Field { id: filter; placeholderText: "Program, address, port or PID" }
+                spacing: LithicTokens.space.s3
+                Search {
+                    id: filter
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    accessibleName: "Filter connections"
+                    selectByMouse: true
+                    placeholderText: width < 260 ? "Filter connections" : "Program, address, port or PID"
+                    shortcutHint: width > 355 ? "Ctrl F" : ""
+                }
                 Choice {
+                    Accessible.name: "Connection scope"
+                    Layout.preferredWidth: 188
                     options: ["All connections", "Needs attention", "Internet", "Local network", "Open ports", "This computer"]
                     currentIndex: page.view
                     onSelected: index => page.view = index
                 }
             }
             BodyText { visible: !!page.error; text: page.error; color: Lithic.jasper }
-            Label { typeRole: "detail"; text: page.rows.length + " of " + page.sockets.length }
-            TaskList {
-                id: list
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                model: page.rows.length
-                emptyMessage: page.loaded ? "No matching connections." : "Reading connections…"
-                delegate: QQ.AbstractButton {
-                    id: row
-                    required property int index
-                    readonly property var item: page.rows[index]
-                    readonly property int severity: item ? page.level(item) : 0
-                    width: ListView.view.width - 10
-                    height: 62
-                    hoverEnabled: true
-                    text: item?.owner?.name || "Another account’s program"
-                    onClicked: page.select(plane.selected ? null : item)
-                    background: RowPlane {
-                        id: plane
-                        first: row.index === 0
-                        last: row.index === list.count - 1
-                        selected: !!row.item && page.key(row.item) === page.selected
-                        hovered: row.hovered
-                        held: row.down
-                        focused: row.visualFocus
-                    }
-                    contentItem: RowLayout {
-                        spacing: 12
-                        ColumnLayout {
-                            Layout.leftMargin: 12
-                            Layout.fillWidth: true
-                            spacing: 3
-                            Label { Layout.fillWidth: true; text: row.text; ink: plane.ink }
-                            Label {
-                                Layout.fillWidth: true
-                                typeRole: "detail"
-                                ink: plane.selected ? plane.ink : row.severity === 2 ? Lithic.jasper : row.severity ? Lithic.amber : Lithic.fg2
-                                text: row.item?.findings[0]?.text || (row.item?.reach === "open" ? "Other devices can reach it" : row.item?.state || "")
-                            }
+            TaskHeading { title: "Network activity"; count: page.rows.length + " of " + page.sockets.length }
+            TaskTable {
+                Layout.maximumHeight: Math.max(72, list.contentHeight) + inset * 2
+                Layout.preferredHeight: Math.min(page.height, Layout.maximumHeight)
+                TaskList {
+                    id: list
+                    anchors.fill: parent
+                    model: page.rows.length
+                    emptyMessage: page.loaded ? "No matching connections." : "Reading connections…"
+                    delegate: QQ.AbstractButton {
+                        id: row
+                        required property int index
+                        readonly property var item: page.rows[index]
+                        readonly property int severity: item ? page.level(item) : 0
+                        width: list.width - list.railWidth
+                        height: 65
+                        hoverEnabled: true
+                        text: item?.owner?.name || "Another account’s program"
+                        onClicked: page.select(plane.selected ? null : item)
+                        background: TaskRowPlane {
+                            id: plane
+                            first: row.index === 0
+                            last: row.index === list.count - 1
+                            selected: !!row.item && page.key(row.item) === page.selected
+                            hovered: row.hovered
+                            held: row.down
+                            focused: row.visualFocus
                         }
-                        ColumnLayout {
-                            Layout.rightMargin: 12
-                            Layout.preferredWidth: row.width * 0.43
-                            spacing: 3
-                            Label {
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignRight
-                                typeRole: "monoSm"
-                                ink: plane.ink
-                                text: !row.item ? "" : page.listening(row.item) ? row.item.local : page.host(row.item.remote)
+                        contentItem: RowLayout {
+                            spacing: LithicTokens.space.s3
+                            Glyph {
+                                visible: row.width > 520
+                                Layout.leftMargin: LithicTokens.space.s3
+                                name: row.severity ? "warning" : row.item?.reach === "internet" ? "language"
+                                    : row.item?.reach === "open" ? "podcasts" : "lan"
+                                ink: plane.selected ? plane.titleInk : row.severity === 2 ? Lithic.jasper : row.severity ? Lithic.amber : Lithic.fg3
+                                size: 20
                             }
-                            Label {
+                            ColumnLayout {
+                                Layout.leftMargin: row.width > 520 ? 0 : LithicTokens.space.s3
                                 Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignRight
-                                typeRole: "detail"
-                                ink: plane.selected ? plane.ink : Lithic.fg2
-                                text: row.item ? row.item.protocol + " · " + (row.item.reach === "open" ? "open port" : row.item.reach) : ""
+                                spacing: 3
+                                Label { Layout.fillWidth: true; typeRole: "row"; text: row.text; ink: plane.titleInk }
+                                Label {
+                                    Layout.fillWidth: true
+                                    typeRole: "detail"
+                                    ink: plane.selected ? plane.titleInk : row.severity === 2 ? Lithic.jasper : row.severity ? Lithic.amber : Lithic.fg2
+                                    text: row.item?.findings[0]?.text || (row.item?.reach === "open" ? "Other devices can reach it" : row.item?.state || "")
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.rightMargin: 12
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: row.width * 0.43
+                                spacing: 3
+                                Label {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignRight
+                                    typeRole: "monoSm"
+                                    ink: plane.titleInk
+                                    text: !row.item ? "" : page.listening(row.item) ? row.item.local : page.host(row.item.remote)
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignRight
+                                    typeRole: "detail"
+                                    ink: plane.detailInk
+                                    text: row.item ? row.item.protocol + " · " + (row.item.reach === "open" ? "open port" : row.item.reach) : ""
+                                }
                             }
                         }
                     }
                 }
             }
-            Label { visible: page.blocked.length > 0; typeRole: "row"; text: "Blocked until restart" }
+            TaskHeading {
+                visible: page.blocked.length > 0
+                title: "Blocked until restart"
+                count: String(page.blocked.length)
+            }
             TaskList {
                 visible: page.blocked.length > 0
-                Layout.preferredHeight: Math.min(page.height * 0.2, page.blocked.length * 62)
+                Layout.preferredHeight: Math.min(page.height < 440 ? 47 : page.height * 0.19, page.blocked.length * 53)
                 Layout.fillWidth: true
                 model: page.blocked
                 enabled: !page.working
@@ -248,6 +286,7 @@ Item {
                     onClicked: page.block(modelData)
                 }
             }
+            Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
         }
 
         PageView {
@@ -301,6 +340,8 @@ Item {
                 Action {
                     visible: !!page.owner
                     text: "Show process"
+                    kind: "quiet"
+                    glyph: "arrow_forward"
                     onClicked: manager.inspect(page.owner.pid, page.owner.startTime)
                 }
             }

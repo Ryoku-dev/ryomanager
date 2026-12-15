@@ -25,6 +25,26 @@ func TestInventoryDeduplicatesPackages(t *testing.T) {
 	}
 }
 
+func TestDesktopComponentsStayBuiltIn(t *testing.T) {
+	for _, name := range []string{"ryostore", "ryomanager"} {
+		for _, catalogue := range []bool{false, true} {
+			var ryoku, desktop []appRecord
+			if catalogue {
+				ryoku = []appRecord{{ID: name, Installed: true, Removable: true}}
+			} else {
+				desktop = []appRecord{{ID: name + ".desktop", Source: "pacman", Package: name}}
+			}
+			got, known := inventory(ryoku, desktop)
+			if len(got.Apps) != 1 || !got.Apps[0].Builtin || got.Apps[0].CanRemove {
+				t.Fatalf("%s: %+v", name, got)
+			}
+			if _, err := known[got.Apps[0].Key].command("remove"); err == nil {
+				t.Fatalf("removal allowed for %s", name)
+			}
+		}
+	}
+}
+
 func TestApplicationsUsesPreloadOnlyOnce(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)

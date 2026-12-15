@@ -38,84 +38,132 @@ Item {
     Component.onCompleted: refresh("user")
     Shortcut { sequences: [StandardKey.Find]; onActivated: filter.forceActiveFocus() }
     ColumnLayout {
-        anchors { fill: parent; margins: 24 }
-        spacing: 12
+        anchors { fill: parent; margins: 24; topMargin: 8; bottomMargin: page.height < 440 ? 8 : 24 }
+        spacing: page.height < 440 ? LithicTokens.space.s2 : LithicTokens.space.s3
         RowLayout {
             Layout.fillWidth: true
-            Choice {
-                options: ["User", "System"]
+            spacing: LithicTokens.space.s3
+            Segmented {
+                model: ["User", "System"]
+                accessibleName: "Service scope"
                 enabled: !page.busy
                 currentIndex: page.scope === "user" ? 0 : 1
-                onSelected: index => page.refresh(index === 0 ? "user" : "system")
+                onActivated: index => page.refresh(index === 0 ? "user" : "system")
             }
-            Field { id: filter; placeholderText: "Filter by unit or state" }
-            Action { text: "Refresh"; enabled: !page.busy; onClicked: page.refresh(page.scope) }
+            Search {
+                id: filter
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                accessibleName: "Filter services"
+                placeholderText: width > 238 ? "Filter by unit or state" : "Filter services"
+                shortcutHint: width > 315 ? "Ctrl F" : ""
+                selectByMouse: true
+            }
+            Action {
+                visible: page.width > 610
+                text: "Refresh"
+                glyph: "refresh"
+                kind: "quiet"
+                enabled: !page.busy
+                onClicked: page.refresh(page.scope)
+            }
+            IconPlaque {
+                visible: page.width <= 610
+                glyph: "refresh"
+                accessibleName: "Refresh services"
+                kind: "quiet"
+                enabled: !page.busy
+                onClicked: page.refresh(page.scope)
+            }
         }
         RowLayout {
             Layout.fillWidth: true
-            Toggle { id: failed; text: "Failed only" }
-            Item { Layout.fillWidth: true }
-            Label {
-                inkRole: "fg2"
-                text: page.rows.length + " services" + (page.scope === "system" ? "  ·  Read only" : "")
+            spacing: LithicTokens.space.s3
+            TaskHeading {
+                title: page.scope === "user" ? "User services" : "System services"
+                count: page.rows.length + (page.scope === "system" && page.width > 590 ? " · Read only" : "")
             }
+            Toggle { id: failed; text: "Failed only" }
         }
         BodyText { visible: !!page.error; color: Lithic.jasper; text: page.error }
-        TaskList {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            model: page.rows
-            emptyMessage: page.busy ? "Reading services…" : "No matching services."
-            delegate: RowPlane {
-                id: row
-                required property var modelData
-                required property int index
-                readonly property bool running: modelData.active === "active"
-                width: ListView.view.width - 10
-                height: description.implicitHeight + 20
-                first: index === 0
-                last: index === page.rows.length - 1
-                acts: false
-                RowLayout {
-                    anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-                    spacing: 8
-                    ColumnLayout {
-                        id: description
-                        Layout.fillWidth: true
-                        spacing: 2
-                        Label {
-                            Layout.fillWidth: true
-                            text: row.modelData.description || row.modelData.unit
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            typeRole: "detail"
-                            text: row.modelData.unit
-                            wrapMode: Text.Wrap
-                        }
-                        Label {
-                            typeRole: "detail"
-                            inkRole: row.modelData.active === "failed" ? "jasper" : row.running ? "jade" : "fg2"
-                            text: row.modelData.active + " · " + row.modelData.sub
-                        }
-                    }
+        TaskTable {
+            Layout.maximumHeight: Math.max(72, list.contentHeight) + inset * 2
+            Layout.preferredHeight: Math.min(page.height, Layout.maximumHeight)
+            TaskList {
+                id: list
+                anchors.fill: parent
+                model: page.rows
+                emptyMessage: page.busy ? "Reading services…" : "No matching services."
+                delegate: TaskRowPlane {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    readonly property bool running: modelData.active === "active"
+                    readonly property bool narrow: width < 690
+                    readonly property color stateInk: modelData.active === "failed" ? Lithic.jasper : running ? Lithic.jade : Lithic.fg2
+                    readonly property string stateText: modelData.active + " · " + modelData.sub
+                    width: list.width - list.railWidth
+                    height: description.implicitHeight + LithicTokens.space.s4
+                    first: index === 0
+                    last: index === page.rows.length - 1
+                    acts: false
                     RowLayout {
-                        visible: page.scope === "user"
-                        enabled: !page.busy
-                        Action {
-                            text: row.running ? "Restart" : "Start"
-                            onClicked: page.change(row.modelData.unit, text)
+                        anchors { fill: parent; leftMargin: LithicTokens.space.s3; rightMargin: LithicTokens.space.s2 }
+                        spacing: LithicTokens.space.s3
+                        ColumnLayout {
+                            id: description
+                            Layout.fillWidth: true
+                            spacing: Lithic.style.size.settingsDetailGap
+                            Label {
+                                Layout.fillWidth: true
+                                typeRole: "row"
+                                text: row.modelData.description || row.modelData.unit
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: !!row.modelData.description && row.modelData.description !== row.modelData.unit
+                                typeRole: "detail"
+                                text: row.modelData.unit
+                                wrapMode: Text.Wrap
+                            }
+                            Label { visible: row.narrow; typeRole: "detail"; ink: row.stateInk; text: row.stateText }
                         }
-                        Action {
-                            text: "Stop"
-                            visible: row.running
-                            onClicked: page.change(row.modelData.unit, text)
+                        Label {
+                            visible: !row.narrow
+                            typeRole: "detail"
+                            Layout.preferredWidth: 152
+                            text: row.stateText
+                            ink: row.stateInk
+                        }
+                        RowLayout {
+                            visible: page.scope === "user"
+                            enabled: !page.busy
+                            Layout.fillWidth: false
+                            Layout.preferredWidth: row.narrow ? implicitWidth : 205
+                            spacing: LithicTokens.space.s1
+                            Item { Layout.fillWidth: true }
+                            Action {
+                                text: row.running ? "Restart" : "Start"
+                                kind: "quiet"
+                                glyph: row.narrow ? "" : row.running ? "restart_alt" : "play_arrow"
+                                accessibleName: text + " " + row.modelData.unit
+                                onClicked: page.change(row.modelData.unit, text)
+                            }
+                            Action {
+                                text: "Stop"
+                                kind: "quiet"
+                                glyph: row.narrow ? "" : "stop"
+                                visible: row.running
+                                accessibleName: text + " " + row.modelData.unit
+                                onClicked: page.change(row.modelData.unit, text)
+                            }
                         }
                     }
                 }
             }
         }
+        Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
     }
 }

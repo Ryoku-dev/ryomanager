@@ -7,6 +7,8 @@ Item {
     required property var cache
     readonly property string key: group?.iconKey || ""
     property string image: ""
+    property bool insideViewport: true
+    readonly property bool symbolsAvailable: Qt.fontFamilies().includes(Lithic.font.icons)
 
     function resolve() {
         const requested = key
@@ -30,8 +32,25 @@ Item {
         asynchronous: true
         fillMode: Image.PreserveAspectFit
     }
+    // A missing desktop icon still leaves the app distinguishable, even if
+    // the host has no Material Symbols font installed.
+    CutRect {
+        id: monogram
+        anchors.fill: parent
+        visible: icon.insideViewport && bitmap.status !== Image.Ready && !!icon.group
+            && (icon.group.category === "apps" || !icon.symbolsAvailable)
+        part: "row"
+        cut: LithicTokens.cut.token
+        fill: Lithic.container
+        Label {
+            anchors.centerIn: parent
+            typeRole: icon.width > 26 ? "row" : "label"
+            text: (icon.group?.name || "?").slice(0, 1).toUpperCase()
+            ink: Lithic.containerInk
+        }
+    }
     Glyph {
-        visible: bitmap.status !== Image.Ready
+        visible: icon.insideViewport && !!icon.group && bitmap.status !== Image.Ready && !monogram.visible
         anchors.centerIn: parent
         name: icon.group?.key === "kernel" ? "memory" : icon.group?.unit ? "layers" : "terminal"
         size: icon.width

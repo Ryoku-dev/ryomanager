@@ -129,10 +129,60 @@ PageView {
         onAccepted: page.exportCSV(selectedFile)
     }
 
-    Flow {
+    sectionItems: [
+        {name: resourceHeading.text, item: resourceHeading},
+        {name: processHeading.text, item: processHeading},
+        {name: eventHeading.text, item: eventHeading},
+        {name: savedHeading.text, item: savedHeading}
+    ].filter(entry => entry.item.visible)
+    readonly property int visibleSections: sectionItems.length
+    readonly property int viewIndex: extra === "map" ? 1 : extra === "power" ? 2 : 0
+
+    RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: LithicTokens.space.s3
+        BodyText {
+            typeRole: "proof"
+            muted: true
+            text: !page.timeline ? "Reading history…" : page.timeline.recording
+                ? "Recording every 15 seconds while open · Saved locally for 30 days"
+                : "Recording paused · Saved locally for 30 days"
+        }
+        Plaque {
+            kind: "quiet"
+            small: true
+            glyph: page.timeline?.recording ? "pause" : "play_arrow"
+            text: page.timeline?.recording ? "Pause" : "Resume"
+            accessibleName: text + " recording"
+            enabled: !page.busy && !!page.timeline
+            onClicked: page.updateRecord(false)
+        }
+    }
+    SectionTitle {
+        id: resourceHeading
+        text: page.extra === "power" ? "Time powered on" : page.extra === "map" ? "Hourly peaks" : "Resource history"
+        index: 1
+        total: page.visibleSections
+    }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: width >= viewMode.implicitWidth + metricChoice.implicitWidth + columnSpacing ? 2 : 1
+        columnSpacing: LithicTokens.space.s3
+        rowSpacing: LithicTokens.space.s2
+        Segmented {
+            id: viewMode
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            accessibleName: "History view"
+            model: ["Timeline", "Hourly map", "Power-on time"]
+            Binding on currentIndex { value: page.viewIndex }
+            onActivated: index => page.extra = ["", "map", "power"][index]
+        }
         Choice {
+            id: metricChoice
+            visible: page.extra !== "power"
+            Layout.alignment: Qt.AlignRight
+            Layout.fillWidth: parent.columns === 1
             Accessible.name: "Resource"
             options: page.labels
             currentIndex: page.metricIndex
@@ -141,33 +191,6 @@ PageView {
                 page.range(page.periodIndex, page.endMs)
             }
         }
-        Choice {
-            Accessible.name: "History range"
-            options: ["15 minutes", "1 hour", "6 hours", "24 hours", "3 days", "7 days", "30 days"]
-            currentIndex: page.periodIndex
-            onSelected: index => page.range(index)
-        }
-        Action {
-            text: "← Earlier"
-            enabled: (page.endMs || Date.now()) - page.duration > Date.now() - 30 * 86400000
-            onClicked: page.range(page.periodIndex, (page.endMs || Date.now()) - page.duration)
-        }
-        Action {
-            text: "Later →"
-            enabled: !!page.endMs
-            onClicked: {
-                const end = page.endMs + page.duration
-                page.range(page.periodIndex, end >= Date.now() - 15000 ? 0 : end)
-            }
-        }
-        Action { text: "Latest"; enabled: !!page.endMs || !!page.selected; onClicked: page.range(page.periodIndex) }
-        Action { text: "Hourly map"; primary: page.extra === "map"; onClicked: page.extra = primary ? "" : "map" }
-        Action { text: "Power-on time"; primary: page.extra === "power"; onClicked: page.extra = primary ? "" : "power" }
-    }
-    BodyText {
-        muted: true
-        text: (page.timeline ? (page.timeline.recording ? "Recording" : "Paused") : "Reading history…")
-            + " · Every 15 s while open · Saved locally for 30 days" + (page.endMs ? " · Until " + page.stamp(page.endMs) : "")
     }
     RowLayout {
         Layout.fillWidth: true
@@ -177,6 +200,8 @@ PageView {
     }
     Loader {
         Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: 1
         visible: !!item
         sourceComponent: page.extra === "map" ? hourly : page.extra === "power" ? activity : null
     }
@@ -189,6 +214,7 @@ PageView {
             onInspect: (time, until) => {
                 page.range(page.periods.indexOf("1h"), until, time)
                 page.extra = ""
+                page.contentY = 0
             }
         }
     }
@@ -198,13 +224,13 @@ PageView {
             id: days
             property var report: null
             property string errorMessage: ""
-            title: "Time powered on"
             Component.onCompleted: manager.call("Activity", [], r => report = r, message => errorMessage = message)
             function inspectDay(date) {
                 const end = new Date(date + "T00:00:00")
                 end.setDate(end.getDate() + 1)
                 page.range(page.periods.indexOf("24h"), end.getTime() > Date.now() ? 0 : end.getTime() - 1)
                 page.extra = ""
+                page.contentY = 0
             }
             BodyText {
                 muted: true
@@ -215,15 +241,18 @@ PageView {
             }
             GridLayout {
                 Layout.fillWidth: true
-                columns: width > 620 ? 2 : 1
+                columns: page.width > 720 ? 2 : 1
                 uniformCellWidths: true
-                columnSpacing: 24
+                columnSpacing: LithicTokens.space.s5
                 Repeater {
                     model: days.report?.days || []
                     RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
-                        Action {
+                        Layout.preferredWidth: 1
+                        Plaque {
+                            kind: "quiet"
+                            small: true
                             text: Qt.formatDateTime(new Date(modelData.date + "T12:00:00"), "MMM d")
                             onClicked: days.inspectDay(modelData.date)
                         }
@@ -239,11 +268,62 @@ PageView {
         }
     }
     Panel {
-        visible: !!page.points.length
-        title: page.labels[page.metricIndex] + " · " + (page.frame
-               ? page.format(page.metric, page.frame.reading[page.metric]) : "…") + " · " + page.stamp(page.timestamp)
+        visible: !page.extra
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: LithicTokens.space.s2
+            Choice {
+                Accessible.name: "History range"
+                options: ["15 minutes", "1 hour", "6 hours", "24 hours", "3 days", "7 days", "30 days"]
+                currentIndex: page.periodIndex
+                onSelected: index => page.range(index)
+            }
+            Item { Layout.fillWidth: true }
+            IconPlaque {
+                small: true
+                kind: "quiet"
+                glyph: "chevron_left"
+                accessibleName: "Previous period"
+                enabled: (page.endMs || Date.now()) - page.duration > Date.now() - 30 * 86400000
+                onClicked: page.range(page.periodIndex, (page.endMs || Date.now()) - page.duration)
+            }
+            Plaque {
+                kind: "quiet"
+                small: true
+                text: "Latest"
+                enabled: !!page.endMs || !!page.selected
+                onClicked: page.range(page.periodIndex)
+            }
+            IconPlaque {
+                small: true
+                kind: "quiet"
+                glyph: "chevron_right"
+                accessibleName: "Next period"
+                enabled: !!page.endMs
+                onClicked: {
+                    const end = page.endMs + page.duration
+                    page.range(page.periodIndex, end >= Date.now() - 15000 ? 0 : end)
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !!page.points.length
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Lithic.style.size.settingsDetailGap
+                BodyText { text: page.labels[page.metricIndex]; typeRole: "row" }
+                BodyText { muted: true; typeRole: "detail"; text: page.stamp(page.timestamp); numeric: true }
+            }
+            Label {
+                typeRole: "sentence"
+                numeric: true
+                text: page.frame ? page.format(page.metric, page.frame.reading[page.metric]) : "…"
+            }
+        }
         HistoryPlot {
             id: graph
+            visible: !!page.points.length
             points: page.points
             metric: page.metric
             selected: page.timestamp
@@ -253,117 +333,168 @@ PageView {
         RowLayout {
             visible: graph.available
             Layout.fillWidth: true
-            BodyText { muted: true; text: page.stamp(graph.first) }
+            BodyText { muted: true; typeRole: "detail"; numeric: true; text: page.stamp(graph.first) }
             BodyText {
                 visible: graph.first !== graph.last
                 muted: true
+                typeRole: "detail"
+                numeric: true
                 horizontalAlignment: Text.AlignRight
                 text: page.stamp(graph.last)
             }
         }
+        GridLayout {
+            visible: !!page.points.length
+            Layout.fillWidth: true
+            columns: width >= 610 ? 4 : 2
+            uniformCellWidths: true
+            columnSpacing: LithicTokens.space.s4
+            rowSpacing: LithicTokens.space.s3
+            Repeater {
+                model: page.metrics.length
+                ColumnLayout {
+                    required property int index
+                    readonly property string key: page.metrics[index]
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    spacing: Lithic.style.size.settingsDetailGap
+                    BodyText { text: page.labels[index]; muted: true; typeRole: "detail" }
+                    BodyText {
+                        typeRole: "row"
+                        numeric: true
+                        ink: page.metric === key ? Lithic.goldInk : Lithic.fg
+                        text: page.frame ? page.format(key, page.frame.reading[key]) : "—"
+                    }
+                }
+            }
+        }
+        BodyText {
+            visible: !page.points.length
+            muted: true
+            text: !page.timeline ? "Reading history…" : page.timeline.recording && !page.endMs
+                ? "Waiting for the first reading…" : "No readings in this period."
+        }
         BodyText {
             muted: true
-            text: page.frame ? page.metrics.map((key, i) => {
-                const value = page.frame.reading[key]
-                return value == null ? "" : page.labels[i] + " " + page.format(key, value)
-            }).filter(Boolean).join("   ·   ") : ""
+            typeRole: "detail"
+            visible: !!page.endMs
+            text: "Until " + page.stamp(page.endMs)
         }
     }
-    BodyText {
-        visible: !!page.timeline && !page.points.length
-        text: page.timeline?.recording && !page.endMs ? "Waiting for the first reading…" : "No readings in this period."
-    }
-    Flow {
-        Layout.fillWidth: true
-        spacing: 8
-        Action {
-            text: page.timeline?.recording ? "Pause recording" : "Resume recording"
-            enabled: !page.busy && !!page.timeline
-            onClicked: page.updateRecord(false)
-        }
-        Action {
-            text: "Export CSV"
-            enabled: !page.busy && !!page.points.length
-            onClicked: {
-                const location = StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-                save.selectedFile = location + "/ryomanager-" +
-                    Qt.formatDateTime(new Date(page.endMs || Date.now()), "yyyy-MM-dd-hhmmss") + ".csv"
-                save.open()
-            }
-        }
-        Action {
-            text: "Clear history"
-            enabled: !page.busy && !!page.timeline
-            danger: true
-            onClicked: manager.confirm("Clear all history?",
-                "This permanently removes saved readings, process names and events for all dates. Your recording preference stays the same.",
-                () => page.updateRecord(true))
-        }
-    }
-    GridLayout {
-        Layout.fillWidth: true
+
+    SectionTitle { id: processHeading; text: "Busiest processes"; index: 2; total: page.visibleSections; visible: !!page.points.length }
+    Panel {
         visible: !!page.points.length
-        columns: width >= 760 ? 2 : 1
-        uniformCellWidths: true
-        columnSpacing: 14
-        rowSpacing: 14
-        Panel {
-            title: "Busiest processes"
-            Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: 1
-            RowLayout {
-                Layout.fillWidth: true
-                BodyText { muted: true; text: "Highest first" }
-                Choice {
-                    Accessible.name: "Sort processes by"
-                    options: ["CPU", "Memory", "Disk"]
-                    currentIndex: page.sortIndex
-                    onSelected: index => page.sortIndex = index
-                }
+        RowLayout {
+            Layout.fillWidth: true
+            BodyText { typeRole: "detail"; muted: true; text: "Highest first · " + page.stamp(page.timestamp) }
+            Choice {
+                Accessible.name: "Sort processes by"
+                options: ["CPU", "Memory", "Disk"]
+                currentIndex: page.sortIndex
+                onSelected: index => page.sortIndex = index
             }
+        }
+        Column {
+            Layout.fillWidth: true
             Repeater {
                 model: page.tasks
-                DataRow {
+                SettingRow {
+                    required property int index
                     required property var modelData
+                    width: parent.width
+                    first: index === 0
                     title: modelData.name + " · PID " + modelData.pid
-                    detail: "CPU " + F.percent(modelData.cpu) + " · Memory " + F.bytes(modelData.memory)
-                          + " · Disk " + (modelData.disk == null ? "—" : F.rate(modelData.disk))
+                    detail: ["CPU " + F.percent(modelData.cpu), "Memory " + F.bytes(modelData.memory),
+                             "Disk " + (modelData.disk == null ? "—" : F.rate(modelData.disk))]
+                            .filter((value, i) => i !== page.sortIndex).join(" · ")
+                    Label {
+                        typeRole: "row"
+                        numeric: true
+                        text: [F.percent(modelData.cpu), F.bytes(modelData.memory),
+                               modelData.disk == null ? "—" : F.rate(modelData.disk)][page.sortIndex]
+                    }
                 }
-            }
-            BodyText {
-                visible: !page.tasks.length
-                muted: true
-                text: page.frame ? "No saved processes for this time." : page.frameError || "Reading sample…"
             }
         }
-        Panel {
-            title: "Events"
-            Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: 1
-            Field { id: filter; placeholderText: "Search recent events" }
-            ListView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, 490)
-                visible: count > 0
-                clip: true
-                model: page.events.length
-                reuseItems: true
-                ScrollRail {
-                    anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
-                    flickable: parent
-                }
-                delegate: DataRow {
-                    required property int index
-                    readonly property var entry: page.events[index]
-                    width: ListView.view.width - 12
-                    title: (entry?.kind === "warning" ? "Warning · " : "") + (entry?.label || "")
-                    detail: entry ? page.stamp(entry.time) : ""
-                    value: entry?.time === page.timestamp ? "Selected" : ""
-                    interactive: true
-                    onClicked: if (entry) page.selected = entry.time
+        BodyText {
+            visible: !page.tasks.length
+            muted: true
+            text: page.frame ? "No saved processes for this time." : page.frameError || "Reading sample…"
+        }
+    }
+    SectionTitle { id: eventHeading; text: "Events"; index: 3; total: page.visibleSections; visible: !!page.points.length }
+    Panel {
+        visible: !!page.points.length
+        Field { id: filter; placeholderText: "Search recent events" }
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, 370)
+            visible: count > 0
+            clip: true
+            model: page.events.length
+            reuseItems: true
+            ScrollRail {
+                anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+                flickable: parent
+            }
+            delegate: DataRow {
+                required property int index
+                readonly property var entry: page.events[index]
+                width: ListView.view.width - LithicTokens.space.s3
+                title: (entry?.kind === "warning" ? "Warning · " : "") + (entry?.label || "")
+                detail: entry ? page.stamp(entry.time) : ""
+                value: entry?.time === page.timestamp ? "Selected" : ""
+                interactive: true
+                onClicked: {
+                    if (!entry) return
+                    page.extra = ""
+                    page.selected = entry.time
+                    page.contentY = 0
                 }
             }
-            BodyText { visible: !page.events.length; muted: true; text: "No matching events." }
+        }
+        BodyText { visible: !page.events.length; muted: true; text: "No matching events." }
+    }
+
+    SectionTitle { id: savedHeading; text: "Saved readings"; index: page.visibleSections; total: page.visibleSections }
+    Panel {
+        Column {
+            Layout.fillWidth: true
+            SettingRow {
+                width: parent.width
+                first: true
+                title: "Export readings"
+                detail: "Save all resources in the selected period."
+                Plaque {
+                    kind: "quiet"
+                    small: true
+                    glyph: "download"
+                    text: "Export CSV"
+                    enabled: !page.busy && !!page.points.length
+                    onClicked: {
+                        const location = StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+                        save.selectedFile = location + "/ryomanager-" +
+                            Qt.formatDateTime(new Date(page.endMs || Date.now()), "yyyy-MM-dd-hhmmss") + ".csv"
+                        save.open()
+                    }
+                }
+            }
+            SettingRow {
+                width: parent.width
+                title: "Clear history"
+                detail: "Remove readings, process names and events for all dates."
+                Plaque {
+                    kind: "dangerLine"
+                    small: true
+                    glyph: "delete"
+                    text: "Clear history"
+                    enabled: !page.busy && !!page.timeline
+                    onClicked: manager.confirm("Clear all history?",
+                        "This permanently removes saved readings, process names and events for all dates. Your recording preference stays the same.",
+                        () => page.updateRecord(true))
+                }
+            }
         }
     }
 }

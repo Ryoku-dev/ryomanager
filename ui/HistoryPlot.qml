@@ -19,7 +19,7 @@ Item {
                                     : points.reduce((m, p) => Math.max(m, p[metric] || 0), 1)
     readonly property int cursor: nearest(selected)
     Layout.fillWidth: true
-    implicitHeight: available ? 150 : 40
+    implicitHeight: available ? Math.min(246, Math.max(140, width * 0.23)) : 40
     activeFocusOnTab: true
     enabled: available
     Accessible.role: Accessible.Slider
@@ -110,7 +110,19 @@ Item {
         width: plot.activeFocus ? 3 : 1
         height: parent.height
         x: plot.xFor(plot.selected) - width / 2
-        color: plot.activeFocus ? Lithic.focusColor : Lithic.fg
+        color: plot.activeFocus ? Lithic.focusColor : Lithic.fg2
+        Rectangle {
+            readonly property var point: plot.points[plot.cursor]
+            readonly property real value: point ? point[plot.metric] ?? 0 : 0
+            visible: !!point && point.time === plot.selected && point[plot.metric] != null
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 1 + (plot.height - 2) * (1 - Math.max(0, Math.min(1, value / plot.ceiling))) - height / 2
+            width: LithicTokens.space.s2
+            height: width
+            color: Lithic.goldInk
+            border.color: Lithic.ground
+            border.width: Lithic.style.size.hairline
+        }
     }
     MouseArea {
         anchors.fill: parent

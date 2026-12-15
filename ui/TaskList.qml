@@ -6,10 +6,11 @@ import Lithic
 ListView {
     id: list
     property string emptyMessage: ""
+    readonly property real railWidth: rail.visible ? rail.implicitWidth + LithicTokens.space.s1 : 0
     clip: true
     reuseItems: true
     boundsBehavior: Flickable.StopAtBounds
-    spacing: 2
+    spacing: Lithic.style.look.engraved ? 0 : Lithic.style.size.settingsRowGap
 
     Label {
         anchors.centerIn: parent
@@ -21,6 +22,7 @@ ListView {
         inkRole: "fg2"
     }
     ScrollRail {
+        id: rail
         parent: list
         anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
         flickable: list

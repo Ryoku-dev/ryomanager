@@ -21,7 +21,7 @@ resources_generated.cpp: $(shell find ui -type f -o -type d) build/appicon.png
 
 test: generate
 	go test ./...
-	QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software $(QT_BIN)/qmltestrunner -input tests
+	QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software $(QT_BIN)/qmltestrunner -import ui/vendor/qml -input tests
 
 install:
 	install -Dm755 build/bin/ryomanager $(BIN)/ryomanager

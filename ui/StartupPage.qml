@@ -40,6 +40,12 @@ PageView {
         manager.call("LaunchChoices", [], result => choices = result || [])
     }
 
+    sectionItems: [
+        {name: commands.text, item: commands},
+        {name: autostart.text, item: autostart},
+        {name: variables.text, item: variables}
+    ].filter(s => s.item.visible)
+
     RowLayout {
         Layout.fillWidth: true
         BodyText {
@@ -50,15 +56,17 @@ PageView {
             visible: !!startup.undo
             enabled: !startup.busy
             text: "Undo"
+            glyph: "undo"
             onClicked: startup.save(startup.undo.method, startup.undo.args)
         }
         Action {
             text: "Refresh"
+            kind: "quiet"
+            glyph: "refresh"
             enabled: !startup.busy
             onClicked: { startup.undo = null; startup.load() }
         }
     }
-
     BodyText {
         visible: !!startup.report && !startup.report.editable
         text: "Ryoku startup commands and environment variables are unavailable in this session."
@@ -66,71 +74,98 @@ PageView {
     }
 
     component StartupList: Panel {
-        id: section
+        id: block
         required property bool variable
         required property var items
         enabled: !startup.busy
         visible: !!startup.report?.editable
-        RowLayout {
-            Layout.fillWidth: true
-            BodyText { typeRole: "group"; text: section.variable ? "Environment variables" : "Start at sign-in" }
-            Action {
-                text: section.variable ? "Add variable" : "Add app"
-                primary: true
-                onClicked: editor.begin(section.variable, section.items.length, null)
-            }
-        }
-        BodyText { visible: !section.items.length; muted: true; text: section.variable ? "No variables set." : "No commands added." }
+        spacingInside: 0
         Repeater {
-            model: section.items
-            RowLayout {
+            model: block.items
+            SettingRow {
                 id: line
                 required property int index
                 required property var modelData
+                readonly property string appName: block.variable ? "" : startup.choices.find(c => c.command === modelData)?.name || ""
                 Layout.fillWidth: true
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    BodyText {
-                        text: section.variable ? line.modelData.key
-                            : startup.choices.find(c => c.command === line.modelData)?.name || line.modelData
-                    }
-                    BodyText {
-                        text: section.variable ? line.modelData.value : line.modelData
-                        visible: section.variable || startup.choices.some(c => c.command === line.modelData)
-                        typeRole: "detail"
-                    }
+                first: index === 0
+                title: block.variable ? modelData.key : appName || modelData
+                detail: block.variable ? modelData.value : appName ? modelData : ""
+                Action {
+                    text: "Edit"
+                    kind: "quiet"
+                    glyph: "edit"
+                    accessibleName: "Edit " + line.title
+                    onClicked: editor.begin(block.variable, line.index, line.modelData)
                 }
-                Action { text: "Edit"; onClicked: editor.begin(section.variable, line.index, line.modelData) }
-                Action { text: "Remove"; danger: true; onClicked: startup.update(section.variable, line.index) }
+                Action {
+                    text: "Remove"
+                    kind: "quiet"
+                    glyph: "delete"
+                    accessibleName: "Remove " + line.title
+                    onClicked: startup.update(block.variable, line.index)
+                }
+            }
+        }
+        SettingRow {
+            Layout.fillWidth: true
+            first: !block.items.length
+            title: block.variable ? "New variable" : "New startup app"
+            detail: block.variable ? "Set a value for apps in your next session." : "Start an app or run a command at sign-in."
+            Action {
+                text: block.variable ? "Add variable" : "Add app"
+                glyph: "add"
+                onClicked: editor.begin(block.variable, block.items.length, null)
             }
         }
     }
+    SectionTitle {
+        id: commands
+        visible: !!startup.report?.editable
+        text: "Start at sign-in"
+        index: 1
+        total: 3
+    }
     StartupList { variable: false; items: startup.report?.commands || [] }
+
+    SectionTitle {
+        id: autostart
+        text: "Autostart entries"
+        index: startup.report?.editable ? 2 : 1
+        total: startup.report?.editable ? 3 : 1
+    }
     Panel {
-        title: "Autostart entries"
-        BodyText { visible: !startup.report?.entries?.length; muted: true; text: "No autostart entries found." }
+        spacingInside: 0
+        BodyText { visible: !startup.busy && !startup.report?.entries?.length; muted: true; text: "No autostart entries found." }
         Repeater {
             model: startup.report?.entries || []
-            RowLayout {
+            SettingRow {
                 id: entry
                 required property var modelData
+                required property int index
+                first: index === 0
                 Layout.fillWidth: true
-                ColumnLayout {
-                    BodyText { text: entry.modelData.name || entry.modelData.file }
-                    BodyText {
-                        typeRole: "detail"
-                        text: entry.modelData.source + "  ·  " + (entry.modelData.foreign ? "Another desktop" : entry.modelData.file)
-                    }
-                }
-                Action {
-                    text: entry.modelData.enabled ? "Disable" : "Enable"
+                title: modelData.name || modelData.file
+                detail: modelData.source + "  ·  " + (modelData.foreign ? "Another desktop" : modelData.file)
+                Toggle {
                     visible: !entry.modelData.foreign
                     enabled: !startup.busy
+                    Accessible.name: entry.title
+                    checked: entry.modelData.enabled
+                    // The saved state wins even if a write is refused.
+                    checkable: false
                     onClicked: startup.save("SetAutostart", [entry.modelData.file, !entry.modelData.enabled],
                                             {method:"SetAutostart", args:[entry.modelData.file, entry.modelData.enabled]})
                 }
             }
         }
+    }
+    SectionTitle {
+        id: variables
+        visible: !!startup.report?.editable
+        text: "Environment variables"
+        index: 3
+        total: 3
     }
     StartupList { variable: true; items: startup.report?.variables || [] }
 

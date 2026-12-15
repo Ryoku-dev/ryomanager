@@ -48,7 +48,7 @@ Flickable {
                 bottomPadding: 10
                 leftPadding: Math.max(sideInset, controlCut * 0.52)
                 rightPadding: leftPadding
-                kind: current ? "on" : region.kind === "free" ? "line" : "tonal"
+                kind: current ? "tonal" : region.kind === "free" ? "line" : "quiet"
                 small: true
                 focusPolicy: map.preview ? Qt.NoFocus : current ? Qt.StrongFocus : Qt.ClickFocus
                 accessibleName: map.drives.regionName(region) + " " + F.bytes(region.size)
@@ -65,11 +65,22 @@ Flickable {
                 contentItem: ColumnLayout {
                     id: labels
                     spacing: 2
-                    Label {
+                    RowLayout {
                         Layout.fillWidth: true
-                        typeRole: "label"
-                        ink: cell.ink
-                        text: map.drives.regionName(cell.region)
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            typeRole: "label"
+                            ink: cell.ink
+                            text: map.drives.regionName(cell.region)
+                        }
+                        Glyph {
+                            visible: cell.current
+                            ink: Lithic.goldInk
+                            size: Lithic.style.size.plaqueIconSmall
+                            name: "check"
+                            Accessible.ignored: true
+                        }
                     }
                     Label {
                         Layout.fillWidth: true
@@ -80,7 +91,7 @@ Flickable {
                     Blade {
                         Layout.fillWidth: true
                         fraction: cell.region.used ? cell.region.used / cell.region.size : 0
-                        fill: cell.ink
+                        fill: cell.current ? Lithic.goldInk : cell.ink
                     }
                 }
             }

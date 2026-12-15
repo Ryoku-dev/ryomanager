@@ -13,9 +13,30 @@ Item {
     property var expanded: []
     property var collapsed: []
     property var columns: Table.columns.slice(0, 7).map(c => c.key)
-    readonly property var shown: Table.columns.filter(c => columns.includes(c.key))
+    readonly property var shown: {
+        const ordered = Table.columns.filter(c => columns.includes(c.key))
+        if (list.width < 800) {
+            // Put the two busiest counters beside the name in a narrow pane.
+            const priority = ["cpu", "memory"]
+            return ordered.filter(c => priority.includes(c.key)).concat(ordered.filter(c => !priority.includes(c.key)))
+        }
+        const natural = ordered.reduce((total, c) => total + c.width, 0)
+        const room = Math.max(0, list.width - list.railWidth - 422 - natural)
+        if (!ordered.length || !room) return ordered
+        const extra = Math.min(42, Math.floor(room / ordered.length))
+        return ordered.map(c => ({key: c.key, label: c.label, width: c.width + extra}))
+    }
     readonly property int metricsWidth: shown.reduce((w, c) => w + c.width, 0)
-    readonly property int nameWidth: Math.max(240, list.width - metricsWidth - 10)
+    readonly property int nameWidth: {
+        // Start at a whole column boundary, with more columns reachable by scrolling.
+        let available = list.width - list.railWidth
+        const minimum = available < 500 ? 198 : 235
+        for (const column of shown) {
+            if (available - column.width < minimum) break
+            available -= column.width
+        }
+        return Math.max(minimum, available)
+    }
     readonly property var icons: new Map()
     readonly property var groups: manager.snapshot?.groups || []
     readonly property string query: filter.text.trim().toLowerCase()
@@ -99,7 +120,7 @@ Item {
             filter.forceActiveFocus()
         }
     }
-    Shortcut { sequence: "Escape"; enabled: page.inspecting; onActivated: page.select(null, null) }
+    Shortcut { sequence: "Escape"; enabled: page.inspecting && !manager.drawerOpen; onActivated: page.select(null, null) }
 
     function navigate(event) {
         if (!rows.length) return
@@ -154,7 +175,7 @@ Item {
             ? "Private memory excludes shared file pages. Select a process for its proportional share (PSS)." : ""
         HintArea { description: parent.hintText }
         readonly property var total: Table.total(manager.snapshot, column)
-        height: 46
+        height: 48
         hoverEnabled: true
         onClicked: page.sort(column)
         background: RowPlane {
@@ -163,15 +184,25 @@ Item {
             focused: heading.visualFocus
             bare: true
         }
-        contentItem: Label {
-            leftPadding: heading.column === "name" ? 12 : 0
-            horizontalAlignment: heading.column === "name" ? Text.AlignLeft : Text.AlignHCenter
-            verticalAlignment: Text.AlignBottom
-            bottomPadding: 4
-            text: (heading.total == null ? "" : F.percent(heading.total) + "\n") + heading.text
-                + (page.sortKey === heading.column ? (page.descending ? " ↓" : " ↑") : "")
-            typeRole: "detail"
-            inkRole: page.sortKey === heading.column ? "goldInk" : "fg2"
+        contentItem: Column {
+            spacing: 1
+            Label {
+                width: parent.width
+                height: 21
+                horizontalAlignment: Text.AlignHCenter
+                text: heading.total == null ? "" : F.percent(heading.total)
+                numeric: true
+                typeRole: "row"
+            }
+            Label {
+                width: parent.width
+                leftPadding: heading.column === "name" ? LithicTokens.space.s3 : 0
+                horizontalAlignment: heading.column === "name" ? Text.AlignLeft : Text.AlignHCenter
+                text: heading.text + (page.sortKey === heading.column ? (page.descending ? " ↓" : " ↑") : "")
+                typeRole: "caption"
+                stamp: heading.text.length < 7
+                inkRole: page.sortKey === heading.column ? "goldInk" : "fg3"
+            }
         }
     }
 
@@ -179,16 +210,25 @@ Item {
         anchors.fill: parent
         spacing: 0
         ColumnLayout {
-            Layout.margins: 18
+            id: workspace
+            Layout.margins: 24
+            Layout.topMargin: 8
+            Layout.rightMargin: page.inspecting ? 0 : 24
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 10
+            spacing: page.height < 440 ? LithicTokens.space.s2 : LithicTokens.space.s3
             visible: !page.compact || !page.inspecting
             RowLayout {
                 Layout.fillWidth: true
-                Field {
+                spacing: LithicTokens.space.s2
+                Search {
                     id: filter
-                    placeholderText: "Name, command, PID or window"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    selectByMouse: true
+                    accessibleName: "Search processes"
+                    shortcutHint: width > 375 ? "Ctrl F" : ""
+                    placeholderText: width > 305 ? "Name, command, PID or window" : "Filter processes"
                     onAccepted: {
                         list.forceActiveFocus()
                         page.cursor = page.rows.find(r => !r.section)?.id || ""
@@ -196,6 +236,8 @@ Item {
                     }
                 }
                 Choice {
+                    Accessible.name: "Group processes"
+                    Layout.preferredWidth: 164
                     options: ["By type", "Groups", "All processes", "Process tree"]
                     currentIndex: page.view
                     onSelected: index => {
@@ -207,6 +249,8 @@ Item {
                 Action {
                     id: choose
                     text: "Columns"
+                    kind: "quiet"
+                    glyph: workspace.width < 560 ? "" : "view_column"
                     onClicked: picker.open()
                     QQ.Popup {
                         id: picker
@@ -254,165 +298,184 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
-                Label {
-                    Layout.fillWidth: true
-                    typeRole: "detail"
-                    text: page.projection.count + (page.view >= 2 ? " shown" : " groups") + " · "
-                        + (manager.snapshot?.processCount ?? "—") + " processes"
-                        + (width > 365 ? (manager.snapshot?.windowsSource === "shell" ? " · Windows linked" : " · Window data unavailable") : "")
+                spacing: LithicTokens.space.s3
+                TaskHeading {
+                    title: page.view >= 2 ? "Tasks" : workspace.width < 565 ? "Groups" : "Process groups"
+                    count: page.projection.count + (workspace.width > 665
+                        ? " shown  ·  " + (manager.snapshot?.processCount ?? "—") + " processes" : "")
+                        + (workspace.width > 950 ? (manager.snapshot?.windowsSource === "shell" ? "  ·  Windows linked" : "  ·  Window data unavailable") : "")
                 }
-                Label { visible: page.width > 640; text: "Sampling"; typeRole: "detail" }
-                Choice {
-                    options: ["Live", "1 min", "3 min"]
+                Label { visible: workspace.width > 805; text: "Sampling"; typeRole: "detail" }
+                Segmented {
+                    accessibleName: "Sampling interval"
+                    Layout.preferredWidth: Math.min(implicitWidth, workspace.width * 0.45)
+                    model: ["Live", "1 min", "3 min"]
                     currentIndex: Math.max(0, [1000, 60000, 180000].indexOf(manager.interval))
-                    onSelected: index => manager.interval = [1000, 60000, 180000][index]
+                    onActivated: index => manager.interval = [1000, 60000, 180000][index]
                 }
             }
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 46
-                clip: true
-                Row {
-                    x: -list.contentX
-                    Heading { column: "name"; text: "Name"; width: page.nameWidth }
-                    Repeater {
-                        model: page.shown
-                        delegate: Heading {
-                            required property var modelData
-                            text: modelData.label
-                            column: modelData.key
-                            width: modelData.width
-                        }
-                    }
-                }
-            }
-            TaskList {
-                id: list
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                focus: true
-                activeFocusOnTab: true
-                keyNavigationEnabled: false
-                Keys.onPressed: event => page.navigate(event)
-                model: page.rows.length
-                emptyMessage: manager.snapshot ? "No matching processes." : "Reading processes…"
-                flickableDirection: Flickable.AutoFlickDirection
-                contentWidth: Math.max(width, page.nameWidth + page.metricsWidth + 10)
-                QQ.ScrollBar.horizontal: QQ.ScrollBar {}
-                delegate: QQ.AbstractButton {
-                    id: row
-                    required property int index
-                    readonly property var entry: page.rows[index]
-                    readonly property bool section: !!entry?.section
-                    readonly property var group: entry?.group
-                    readonly property var member: entry?.member
-                    readonly property bool highlighted: !!group && page.selection === entry.id
-                    width: list.contentWidth - 10
-                    height: section ? 38 : 54
-                    hoverEnabled: true
-                    focusPolicy: Qt.NoFocus
-                    text: !entry ? "" : section ? entry.section[0].toUpperCase() + entry.section.slice(1) + "  ·  " + entry.count
-                        : member ? member.name : group.name.replace(/\.(service|scope)$/i, "")
-                    onClicked: {
-                        if (!entry) return
-                        list.forceActiveFocus()
-                        page.cursor = entry.id
-                        if (section || (highlighted && !member)) page.expand(entry)
-                        if (!section) page.select(group, member)
-                    }
-                    background: RowPlane {
-                        id: plane
-                        first: row.section || row.index === 0
-                        last: row.index === list.count - 1
-                        selected: row.highlighted
-                        hovered: row.hovered
-                        held: row.down
-                        focused: list.activeFocus && page.cursor === row.entry?.id
-                    }
-                    contentItem: Row {
-                        Item {
-                            width: page.nameWidth
-                            height: row.height
-                            readonly property string hintText: row.member?.command || row.group?.subtitle || ""
-                            HintArea { description: parent.hintText }
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.rightMargin: 8
-                                anchors.leftMargin: row.member ? 12 + 14 * Math.min(8, row.entry.depth) : 4
-                                spacing: 7
-                                IconPlaque {
-                                    visible: !row.member
-                                    small: true
-                                    kind: "quiet"
-                                    glyph: row.entry?.expanded ? "expand_more" : "chevron_right"
-                                    accessibleName: (row.entry?.expanded ? "Collapse " : "Expand ") + row.text
-                                    focusPolicy: Qt.NoFocus
-                                    onClicked: page.expand(row.entry)
-                                }
-                                ProcessIcon {
-                                    visible: !!row.group && !row.member
-                                    group: visible ? row.group : null
-                                    cache: page.icons
-                                    Layout.preferredHeight: 22
-                                    Layout.preferredWidth: 22
-                                }
-                                Label { visible: !!row.member && row.entry.depth > 0; text: "└"; inkRole: "fg3" }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
-                                            Layout.fillWidth: true
-                                            typeRole: row.section ? "row" : "body"
-                                            ink: row.section ? Lithic.goldInk : plane.ink
-                                            text: row.text
-                                        }
-                                        Label {
-                                            visible: !row.member && (row.group?.members.length || 0) > 1
-                                            typeRole: "detail"
-                                            text: row.group?.members.length ?? ""
-                                            ink: row.highlighted ? plane.ink : Lithic.fg2
-                                        }
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        typeRole: "detail"
-                                        visible: !!text
-                                        text: row.group ? Table.subtitle(row.entry) : ""
-                                        ink: row.highlighted ? plane.ink : Lithic.fg2
-                                    }
+            TaskTable {
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: LithicTokens.space.s1
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        clip: true
+                        Row {
+                            x: -list.contentX
+                            Heading { column: "name"; text: "Name"; width: page.nameWidth }
+                            Repeater {
+                                model: page.shown
+                                delegate: Heading {
+                                    required property var modelData
+                                    text: modelData.label
+                                    column: modelData.key
+                                    width: modelData.width
                                 }
                             }
                         }
-                        Repeater {
-                            model: page.shown
-                            delegate: Rectangle {
-                                required property var modelData
-                                readonly property string key: modelData.key
-                                readonly property string hintText: {
-                                    if (!row.group) return ""
-                                    if (metric.truncated) return metric.text
-                                    if (metric.text !== "—") return ""
-                                    const reason = {disk: "io", read: "io", write: "io", gpu: "gpu.process",
-                                                    connections: "connections", swap: "pss"}[key]
-                                    return manager.snapshot?.limits?.[reason] || "This reading is unavailable."
+                    }
+                    TaskList {
+                        id: list
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        focus: true
+                        activeFocusOnTab: true
+                        keyNavigationEnabled: false
+                        Keys.onPressed: event => page.navigate(event)
+                        model: page.rows.length
+                        emptyMessage: manager.snapshot ? "No matching processes." : "Reading processes…"
+                        flickableDirection: Flickable.AutoFlickDirection
+                        contentWidth: Math.max(width, page.nameWidth + page.metricsWidth + railWidth)
+                        QQ.ScrollBar.horizontal: QQ.ScrollBar {}
+                        delegate: QQ.AbstractButton {
+                            id: row
+                            required property int index
+                            readonly property var entry: page.rows[index]
+                            readonly property bool section: !!entry?.section
+                            readonly property var group: entry?.group
+                            readonly property var member: entry?.member
+                            readonly property bool highlighted: !!group && page.selection === entry.id
+                            width: list.contentWidth - list.railWidth
+                            height: section ? 42 : 60
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            text: !entry ? "" : section ? entry.section[0].toUpperCase() + entry.section.slice(1) + "  ·  " + entry.count
+                                : member ? member.name : group.name.replace(/\.(service|scope)$/i, "")
+                            onClicked: {
+                                if (!entry) return
+                                list.forceActiveFocus()
+                                page.cursor = entry.id
+                                if (section || (highlighted && !member)) page.expand(entry)
+                                if (!section) page.select(group, member)
+                            }
+                            background: TaskRowPlane {
+                                id: plane
+                                bare: row.section
+                                first: row.section || row.index === 0 || !!page.rows[row.index - 1]?.section
+                                last: row.index === list.count - 1 || !!page.rows[row.index + 1]?.section
+                                selected: row.highlighted
+                                hovered: row.hovered
+                                held: row.down
+                                focused: list.activeFocus && page.cursor === row.entry?.id
+                            }
+                            contentItem: Row {
+                                Item {
+                                    width: row.section ? list.width - list.railWidth : page.nameWidth
+                                    height: row.height
+                                    readonly property string hintText: row.member?.command || row.group?.subtitle || ""
+                                    HintArea { description: parent.hintText }
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.rightMargin: 8
+                                        anchors.leftMargin: row.member ? 12 + 14 * Math.min(8, row.entry.depth) : 4
+                                        spacing: 7
+                                        IconPlaque {
+                                            visible: !row.member
+                                            small: true
+                                            kind: "quiet"
+                                            glyph: row.entry?.expanded ? "expand_more" : "chevron_right"
+                                            accessibleName: (row.entry?.expanded ? "Collapse " : "Expand ") + row.text
+                                            focusPolicy: Qt.NoFocus
+                                            onClicked: page.expand(row.entry)
+                                        }
+                                        ProcessIcon {
+                                            visible: !!row.group && !row.member
+                                            insideViewport: row.y + (row.height - height) / 2 >= list.contentY
+                                                && row.y + (row.height + height) / 2 <= list.contentY + list.height
+                                            group: visible ? row.group : null
+                                            cache: page.icons
+                                            Layout.preferredHeight: 24
+                                            Layout.preferredWidth: 24
+                                        }
+                                        Label { visible: !!row.member && row.entry.depth > 0; text: "└"; inkRole: "fg3" }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: !row.section || !Lithic.style.look.engraved
+                                                    typeRole: row.section ? "group" : row.member ? "body" : "row"
+                                                    ink: row.section ? Lithic.fg2 : plane.titleInk
+                                                    text: row.text
+                                                    Layout.minimumWidth: row.section ? implicitWidth + 6 : 0
+                                                }
+                                                Rectangle {
+                                                    visible: row.section && Lithic.style.look.engraved
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: Lithic.style.size.hairline
+                                                    color: Lithic.vein
+                                                }
+                                                Label {
+                                                    visible: !row.member && (row.group?.members.length || 0) > 1
+                                                    typeRole: "monoSm"
+                                                    text: "×" + (row.group?.members.length ?? "")
+                                                    ink: plane.detailInk
+                                                }
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                typeRole: "detail"
+                                                visible: !!text
+                                                text: row.group ? Table.subtitle(row.entry) : ""
+                                                ink: plane.detailInk
+                                            }
+                                        }
+                                    }
                                 }
-                                HintArea { description: parent.hintText }
-                                visible: !!row.group
-                                width: modelData.width
-                                height: row.height
-                                color: Lithic.alpha(Lithic.amber, row.group && !row.highlighted
-                                    ? 0.22 * Table.heat(row.entry, key, (manager.snapshot?.memory.total || 0)) : 0)
-                                Label {
-                                    id: metric
-                                    anchors { fill: parent; margins: 3 }
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    typeRole: "detail"
-                                    numeric: true
-                                    ink: !row.highlighted && text === "zombie" ? Lithic.jasper : plane.ink
-                                    text: row.group ? Table.format(row.entry, parent.key) : ""
+                                Repeater {
+                                    model: page.shown
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        readonly property string key: modelData.key
+                                        readonly property string hintText: {
+                                            if (!row.group) return ""
+                                            if (metric.truncated) return metric.text
+                                            if (metric.text !== "—") return ""
+                                            const reason = {disk: "io", read: "io", write: "io", gpu: "gpu.process",
+                                                            connections: "connections", swap: "pss"}[key]
+                                            return manager.snapshot?.limits?.[reason] || "This reading is unavailable."
+                                        }
+                                        HintArea { description: parent.hintText }
+                                        visible: !!row.group
+                                        width: modelData.width
+                                        height: row.height
+                                        color: Lithic.alpha(Lithic.goldInk, row.group && !row.highlighted
+                                            ? 0.15 * Table.heat(row.entry, key, (manager.snapshot?.memory.total || 0)) : 0)
+                                        Label {
+                                            id: metric
+                                            anchors { fill: parent; margins: 3 }
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            typeRole: "detail"
+                                            numeric: true
+                                            ink: row.highlighted ? plane.titleInk : text === "zombie" ? Lithic.jasper
+                                                : parent.key === page.sortKey ? Lithic.fg : Lithic.fg2
+                                            text: row.group ? Table.format(row.entry, parent.key) : ""
+                                        }
+                                    }
                                 }
                             }
                         }

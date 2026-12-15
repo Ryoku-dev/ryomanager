@@ -29,6 +29,7 @@ type appRecord struct {
 }
 
 type InstalledApp struct {
+	Builtin   bool   `json:"builtin"`
 	Key       string `json:"key"`
 	CanRemove bool   `json:"canRemove"`
 	Summary   string `json:"summary"`
@@ -87,7 +88,7 @@ func inventory(ryoku, desktop []appRecord) (AppInventory, map[string]appRecord) 
 			seen[id] = true
 		}
 		known[appKey(r)] = r
-		out.Apps = append(out.Apps, InstalledApp{Key: appKey(r), CanRemove: r.canRemove(), Summary: r.Summary, Name: cmp.Or(r.Name, r.Package, id), Package: r.Package, Source: cmp.Or(r.Source, "Local"), Version: r.Version, Bytes: r.Bytes, Update: own && r.Update})
+		out.Apps = append(out.Apps, InstalledApp{Key: appKey(r), Builtin: r.builtIn(), CanRemove: r.canRemove(), Summary: r.Summary, Name: cmp.Or(r.Name, r.Package, id), Package: r.Package, Source: cmp.Or(r.Source, "Local"), Version: r.Version, Bytes: r.Bytes, Update: own && r.Update})
 		out.Total += r.Bytes
 		if r.Bytes == 0 {
 			out.Unknown++

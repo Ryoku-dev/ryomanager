@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Lithic
 import "Format.js" as F
 
-Panel {
+Slab {
     id: card
 
     required property var drives
@@ -21,118 +21,137 @@ Panel {
     readonly property bool formattable: !!drives.report?.filesystems?.length
     readonly property bool running: drives.running?.disk === disk.id && !!drives.running
 
-    title: disk.name || disk.device || ""
+    readonly property var space: LithicTokens.space
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+    group: false
 
-    RowLayout {
-        Layout.fillWidth: true
-        BodyText {
-            muted: true
-            text: {
+    Column {
+        width: parent.width
+        spacing: card.space.s3
+
+        SettingRow {
+            width: parent.width
+            first: true
+            title: card.disk.name || card.disk.device || ""
+            detail: {
                 const buses = {usb: "USB", nvme: "NVMe", image: "Disk image", "sd card": "SD card", sdio: "SD card"}
                 const d = card.disk
                 return [buses[d.bus] || d.bus, d.device, F.bytes(d.size), d.table ? d.table.toUpperCase() : "No partition table",
-                    d.readOnly ? "Read-only" : ""].filter(Boolean).join(" · ")
+                    d.readOnly ? "Read-only" : "", d.health === "good" ? "Health good" : ""].filter(Boolean).join(" · ")
+            }
+            Grid {
+                columns: card.width < 620 ? 1 : 2
+                spacing: card.space.s2
+                Plaque {
+                    kind: "quiet"
+                    small: true
+                    glyph: "monitoring"
+                    text: "Activity"
+                    visible: card.disk.bus !== "image"
+                    onClicked: manager.navigate("performance/disk:" + card.disk.device)
+                }
+                Plaque {
+                    kind: "tonal"
+                    small: true
+                    glyph: "eject"
+                    text: "Safely remove"
+                    visible: !!card.disk.canEject && !card.disk.system
+                    enabled: !card.busy
+                    onClicked: card.drives.change("eject", card.disk, null)
+                }
             }
         }
         Label {
-            visible: !!text
-            text: card.disk.health === "failing" ? "Failing. Back up now" : card.disk.health === "good" ? "Health good" : ""
-            ink: card.disk.health === "failing" ? Lithic.jasper : Lithic.fg2
+            visible: card.disk.health === "failing"
+            text: "This drive is failing. Back up your files now."
+            ink: Lithic.jasper
+            wrapMode: Text.Wrap
+            width: parent.width
         }
-    }
-    Flow {
-        Layout.fillWidth: true
-        spacing: 8
-        Action {
-            text: "Activity →"
-            visible: card.disk.bus !== "image"
-            onClicked: manager.navigate("performance/disk:" + card.disk.device)
+        StorageMap {
+            width: parent.width
+            visible: card.regions.length > 0
+            drives: card.drives
+            regions: card.regions
+            selected: card.region?.offset ?? -1
+            onChosen: r => card.drives.select(card.disk, r)
         }
-        Action {
-            text: "Safely remove"
-            visible: !!card.disk.canEject && !card.disk.system
-            enabled: !card.busy
-            onClicked: card.drives.change("eject", card.disk, null)
+        BodyText { width: parent.width; visible: card.running; text: card.drives.running?.text || "" }
+        BladeProgress {
+            width: parent.width
+            visible: card.running
+            active: visible
+            indeterminate: !card.disk.job?.known
+            value: card.disk.job?.progress || 0
         }
-        Action {
-            text: "Erase drive"
-            visible: !card.disk.system && !card.disk.readOnly
-            enabled: !card.busy
-            danger: true
-            onClicked: card.drives.edit("setup", card.disk, null)
-        }
-    }
 
-    StorageMap {
-        Layout.fillWidth: true
-        visible: card.regions.length > 0
-        drives: card.drives
-        regions: card.regions
-        selected: card.region?.offset ?? -1
-        onChosen: r => card.drives.select(card.disk, r)
-    }
-    BodyText { visible: card.running; text: card.drives.running?.text || "" }
-    BladeProgress {
-        Layout.fillWidth: true
-        visible: card.running
-        active: visible
-        indeterminate: !card.disk.job?.known
-        value: card.disk.job?.progress || 0
-    }
-
-    Loader {
-        Layout.fillWidth: true
-        active: !!card.region
-        visible: active
-        sourceComponent: ColumnLayout {
+        SettingRow {
             id: current
             readonly property var r: card.region || {}
-            spacing: 10
-            DataRow {
-                title: card.drives.regionName(current.r)
-                detail: current.r.kind === "free" ? "Create a volume here or grow the volume before it."
-                    : [card.drives.filesystems[current.r.fs]?.label || current.r.fs, current.r.device,
-                        card.path || (card.volume ? "Not open" : ""),
-                        current.r.system ? "In use by Ryoku" : ""].filter(Boolean).join(" · ")
-                value: current.r.used ? F.bytes(current.r.available) + " free" : F.bytes(current.r.size)
+            width: parent.width
+            first: true
+            visible: !!card.region
+            title: card.drives.regionName(current.r)
+            detail: {
+                if (r.kind === "free") return F.bytes(r.size) + " available for a new volume or for the volume before it."
+                const lines = [[card.drives.filesystems[r.fs]?.label || r.fs, r.device, card.path || (card.volume ? "Not open" : ""),
+                    r.system ? "In use by Ryoku" : ""].filter(Boolean).join(" · ")]
+                if (r.used) lines.push(F.bytes(r.available) + " free · " + F.percent(100 * r.used / r.size) + " of " + F.bytes(r.size) + " used")
+                if (r.fixed) lines.push(r.fixed)
+                else if (card.volume && !card.canResize && !card.disk.readOnly)
+                    lines.push("The files need this much space and no unallocated space follows the volume.")
+                return lines.join("\n")
             }
-            BodyText {
-                visible: !!current.r.used
-                color: current.r.available < current.r.size * 0.1 ? Lithic.amber : Lithic.fg2
-                text: visible ? F.percent(100 * current.r.used / current.r.size) + " of " + F.bytes(current.r.size) + " used" : ""
-            }
-            BladeMeter {
-                Layout.fillWidth: true
-                visible: !!current.r.used
-                value: visible ? current.r.used / current.r.size : 0
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-                Action {
+            Grid {
+                columns: card.width < 690 ? 1 : 2
+                spacing: card.space.s2
+                Plaque {
                     text: "New volume"
-                    primary: true
+                    glyph: "add"
+                    kind: "tonal"
+                    small: true
                     visible: current.r.kind === "free"
                     enabled: !card.busy && card.writable && card.formattable && current.r.size >= 64 * 1024 * 1024
                     onClicked: card.drives.edit("create", card.disk, current.r)
                 }
-                Action {
-                    text: "Open in Files ↗"
+                Plaque {
+                    text: "Open in Files"
+                    glyph: "open_in_new"
+                    kind: "quiet"
+                    small: true
                     visible: !!card.path
                     onClicked: manager.call("OpenFolder", [card.path])
                 }
-                Action {
+                Plaque {
                     text: "Find large files"
+                    glyph: "folder_open"
+                    kind: "tonal"
+                    small: true
                     visible: !!card.path
                     onClicked: card.drives.scanRequested(card.path)
                 }
-                Action {
+                Plaque {
                     text: "Open volume"
-                    primary: true
+                    glyph: "folder_open"
+                    kind: "tonal"
+                    small: true
                     visible: card.volume && !card.path
                     enabled: !card.busy
                     onClicked: card.drives.change("mount", card.disk, current.r)
                 }
+            }
+        }
+
+        Disclosure {
+            id: options
+            width: parent.width
+            visible: card.volume || card.canFormat || (!card.disk.readOnly && !card.disk.system)
+            text: "Drive and volume options"
+            accessibleName: "Options for " + (current.title || card.disk.name || card.disk.device || "")
+            Flow {
+                width: parent.width
+                spacing: card.space.s2
                 Action {
                     text: "Resize"
                     visible: card.volume
@@ -174,26 +193,35 @@ Panel {
                     enabled: !card.busy
                     onClicked: card.drives.change("unmount", card.disk, current.r)
                 }
+            }
+            Item { width: parent.width; height: card.space.s2; visible: card.volume && !card.disk.readOnly && !card.disk.system }
+            Flow {
+                width: parent.width
+                spacing: card.space.s2
                 Action {
                     text: "Format"
+                    glyph: "hard_drive"
                     visible: card.canFormat
                     enabled: !card.busy && card.formattable
                     danger: true
                     onClicked: card.drives.edit("format", card.disk, current.r)
                 }
                 Action {
-                    text: "Delete"
+                    text: "Delete volume"
+                    glyph: "delete"
                     visible: card.canFormat && !!card.disk.table
                     enabled: !card.busy
                     danger: true
                     onClicked: card.drives.edit("delete", card.disk, current.r)
                 }
-            }
-            BodyText {
-                visible: !!text
-                muted: true
-                text: current.r.fixed || (card.volume && !card.canResize && !card.disk.readOnly
-                    ? "The files need this much space and no unallocated space follows the volume." : "")
+                Action {
+                    text: "Erase drive"
+                    glyph: "delete_forever"
+                    visible: !card.disk.system && !card.disk.readOnly
+                    enabled: !card.busy
+                    danger: true
+                    onClicked: card.drives.edit("setup", card.disk, null)
+                }
             }
         }
     }

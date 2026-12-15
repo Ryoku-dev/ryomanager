@@ -156,9 +156,10 @@ PageView {
         Layout.fillWidth: true
         BodyText {
             muted: true
-            text: root.report ? root.disks.length + " connected" : root.reading ? "Reading drives…" : "Drives unavailable"
+            typeRole: "detail"
+            text: root.report ? root.disks.length + (root.disks.length === 1 ? " drive connected" : " drives connected") : root.reading ? "Reading drives…" : "Drives unavailable"
         }
-        Action { text: "Refresh"; enabled: !root.running && !root.reading; onClicked: root.refresh() }
+        Plaque { kind: "quiet"; small: true; glyph: "refresh"; text: "Refresh"; enabled: !root.running && !root.reading; onClicked: root.refresh() }
     }
     BodyText { visible: !!text; text: root.errorMessage; color: Lithic.amber }
     BodyText { visible: !!root.report && !root.disks.length; text: "No drives found." }

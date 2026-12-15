@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as QQ
 import Lithic
+import "Pages.js" as Pages
 
 Window {
     id: manager
@@ -13,19 +13,41 @@ Window {
     minimumWidth: 680
     minimumHeight: 540
 
-    readonly property var pages: [
-        ["system", "Overview", "hardware kernel uptime", "OverviewPage"],
-        ["performance", "Performance", "cpu memory graphics gpu disk network energy temperature sensors", "PerformancePage"],
-        ["processes", "Processes", "task tree priority suspend resume stop end", "ProcessesPage"],
-        ["history", "History", "events record activity journal", "HistoryPage"],
-        ["connections", "Connections", "tcp udp ports listening firewall block", "ConnectionsPage"],
-        ["files", "Open files", "owner handles folder lock", "FilesPage"],
-        ["services", "Services", "units running failed", "ServicesPage"],
-        ["startup", "Startup", "login sign-in autostart launch environment variables", "StartupPage"],
-        ["storage", "Storage", "drives volumes format partitions scan folders trash apps packages", "StoragePage"],
-        ["power", "Power", "profile balance battery charge sleep governor", "PowerPage"],
-        ["about", "About", "version license updates", "AboutPage"]
-    ]
+    readonly property HubTone tone: HubTone {}
+    readonly property bool showGloss: nativeBridge.showGloss
+    readonly property bool wide: width >= 950
+    property bool drawerOpen: false
+    onWideChanged: drawerOpen = false
+    property string version: ""
+    readonly property var pages: Pages.pages
+    readonly property var page: pages[pageIndex]
+    readonly property int folderIndex: Pages.folders.findIndex(f => f.pages.includes(pageIndex))
+    readonly property var outline: page.key === "storage" ? Pages.storage : stage.item?.outline || stage.item?.sectionItems || []
+    readonly property int outlineIndex: {
+        if (!outline.length) return -1
+        if (stage.item?.sectionAt >= 0) return stage.item.sectionAt
+        return Math.max(0, outline.findIndex(s => s.key === subpage))
+    }
+    readonly property Flickable scrollView: (stage.item as Flickable) || stage.item?.flickable || null
+    readonly property real readProgress: scrollView && scrollView.contentHeight > scrollView.height
+        ? (scrollView.contentY - scrollView.originY) / (scrollView.contentHeight - scrollView.height) : -1
+    function chooseSection(index) {
+        if (!outline[index]) return
+        if (stage.item?.sectionItems?.length) {
+            stage.item.jumpTo(index)
+            focusPage()
+        } else navigate(page.key + "/" + outline[index].key)
+    }
+    function focusPage() {
+        drawerOpen = false
+        stage.forceActiveFocus()
+    }
+    function focusSearch() {
+        if (question.visible) return
+        if (!wide) drawerOpen = true
+        sidebar.search.forceActiveFocus()
+        sidebar.search.selectAll()
+    }
     property int pageIndex: 0
     property string subpage: ""
     property int targetPid: 0
@@ -36,7 +58,7 @@ Window {
     property var samples: []
     property int interval: 1000
     onIntervalChanged: refresh()
-    onVisibilityChanged: if (visibility !== Window.Minimized && snapshot) refresh()
+    onVisibilityChanged: if (manager.visibility !== Window.Minimized && manager.snapshot) manager.refresh()
     property bool collecting: false
     property int serial: 0
     property int generation: 0
@@ -45,7 +67,7 @@ Window {
 
     function call(name, args, done, failed) {
         const id = ++serial
-        pending.set(id, {done, failed, owner: name === "Snapshot" ? -1 : generation})
+        pending.set(id, {done, failed, owner: name === "Snapshot" || name === "Version" ? -1 : generation})
         nativeBridge.call(id, name, JSON.stringify(args || []))
     }
 
@@ -64,9 +86,9 @@ Window {
     function navigate(link) {
         const slash = link.indexOf("/")
         const key = slash < 0 ? link : link.slice(0, slash)
-        const i = pages.findIndex(p => p[0] === key)
+        const i = pages.findIndex(p => p.key === key)
         if (i < 0 || question.visible) return
-        search.clear()
+        sidebar.search.clear()
         pendingInspection = null
         const section = slash < 0 ? "" : link.slice(slash + 1)
         const switching = i !== pageIndex || !stage.item
@@ -74,8 +96,10 @@ Window {
         if (switching || (key === "storage" && (subpage || "drives") !== (section || "drives"))) ++generation
         pageIndex = i
         subpage = section
-        if (switching) stage.source = pages[i][3] + ".qml"
-        stage.forceActiveFocus()
+        if (switching) stage.source = pages[i].view + ".qml"
+        else if (scrollView && !section) scrollView.contentY = scrollView.originY
+        sidebar.follow()
+        focusPage()
     }
     function inspect(pid, start) {
         targetGroup = ""
@@ -98,7 +122,7 @@ Window {
             delete point.groups
             samples = samples.slice(-59).concat([point])
             snapshot = next
-            if (pendingInspection && pages[pageIndex][0] === "processes") {
+            if (pendingInspection && page.key === "processes") {
                 targetStart = pendingInspection.start
                 targetPid = pendingInspection.pid
             }
@@ -133,6 +157,7 @@ Window {
     Component.onCompleted: {
         navigate(initialPage || "system")
         if (!stage.item) navigate("system")
+        call("Version", [], result => version = result)
         refresh()
     }
     Timer {
@@ -142,135 +167,69 @@ Window {
         onTriggered: manager.refresh()
     }
 
-    Shortcut { sequence: "Ctrl+K"; onActivated: { search.forceActiveFocus(); search.selectAll() } }
-    Shortcut { sequence: "Ctrl+F"; enabled: ![2, 4, 6].includes(manager.pageIndex); onActivated: search.forceActiveFocus() }
+    Shortcut { sequence: "Ctrl+K"; onActivated: manager.focusSearch() }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: !["processes", "connections", "services"].includes(manager.page.key)
+                 && !(manager.page.key === "storage" && manager.subpage === "apps")
+        onActivated: manager.focusSearch()
+    }
+    Shortcut { sequence: "Escape"; enabled: manager.drawerOpen; onActivated: manager.focusPage() }
     Shortcut { sequence: "Alt+Left"; onActivated: manager.navigate("system") }
     Shortcut { sequence: "Ctrl+Q"; onActivated: manager.close() }
     Shortcut { sequence: "F5"; onActivated: manager.refresh() }
 
-    RowLayout {
+    Rectangle {
         anchors.fill: parent
-        spacing: 0
-        Rectangle {
-            color: Lithic.stone1
-            Layout.preferredWidth: manager.width < 880 ? 176 : 218
-            Layout.fillHeight: true
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 12
-                RowLayout {
-                    Layout.leftMargin: 6
-                    Layout.preferredHeight: 40
-                    spacing: 10
-                    Image { source: "qrc:/appicon.png"; sourceSize: Qt.size(30, 30) }
-                    Label { text: "RyoManager"; typeRole: "group" }
-                }
-                Search {
-                    id: search
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    placeholderText: "Search"
-                    shortcutHint: manager.width < 880 ? "" : "Ctrl K"
-                    selectByMouse: true
-                    onAccepted: if (nav.count) nav.currentItem.open()
-                    Keys.onDownPressed: nav.incrementCurrentIndex()
-                    Keys.onUpPressed: nav.decrementCurrentIndex()
-                    Keys.onEscapePressed: { clear(); stage.forceActiveFocus() }
-                }
-                ListView {
-                    id: nav
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    spacing: 3
-                    boundsBehavior: Flickable.StopAtBounds
-                    readonly property string query: search.text.trim().toLowerCase()
-                    // Hold search results steady while live usage changes their ordering.
-                    property var matches: []
-                    onQueryChanged: matches = (manager.snapshot?.groups || []).filter(g => g.name.toLowerCase().includes(query))
-                                              .slice(0, 30).map(g => ({name: g.name, key: g.key}))
-                    model: {
-                        const list = manager.pages.map((p, i) => ({name: p[1], index: i, terms: p.join(" ").toLowerCase()}))
-                        if (!query) return list
-                        return list.filter(p => p.terms.includes(query)).concat(matches)
-                    }
-                    onModelChanged: currentIndex = query ? 0 : manager.pageIndex
-                    Connections {
-                        target: manager
-                        function onPageIndexChanged() { nav.currentIndex = manager.pageIndex }
-                    }
-                    delegate: QQ.AbstractButton {
-                        id: entry
-                        required property var modelData
-                        readonly property bool chosen: nav.query ? ListView.isCurrentItem : manager.pageIndex === modelData.index
-                        width: ListView.view.width
-                        height: Math.min(49, Math.max(33, Math.floor((nav.height - 30) / 11)))
-                        hoverEnabled: true
-                        text: modelData.name
-                        function open() {
-                            const item = modelData
-                            if (item.key !== undefined) manager.openGroup(item.key)
-                            else manager.navigate(manager.pages[item.index][0])
-                        }
-                        onClicked: open()
-                        background: RowPlane {
-                            id: surface
-                            hovered: entry.hovered
-                            held: entry.down
-                            focused: entry.visualFocus
-                            selected: entry.chosen
-                            bare: true
-                        }
-                        contentItem: RowLayout {
-                            spacing: 9
-                            Label {
-                                Layout.leftMargin: 10
-                                text: entry.modelData.key !== undefined ? "·" : String(entry.modelData.index).padStart(2, "0")
-                                numeric: true
-                                typeRole: "caption"
-                                color: entry.chosen ? surface.ink : Lithic.fg3
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: entry.text
-                                color: surface.ink
-                                font.bold: entry.chosen
-                            }
-                        }
-                    }
-                }
-            }
+        color: manager.tone.side
+    }
+    CutRect {
+        id: pane
+        x: manager.wide ? sidebar.width : 8
+        y: 8
+        width: parent.width - x - 8
+        height: parent.height - 16
+        part: "pane"
+        fill: manager.tone.pane
+        strokeWidth: 1
+        strokeColor: manager.tone.paneStroke
+
+        RegSheet { visible: manager.tone.engraved; anchors.fill: parent }
+        Masthead { id: masthead; width: parent.width }
+        Label {
+            id: title
+            visible: !masthead.hero
+            x: 24
+            y: masthead.height + 4
+            width: parent.width - 48
+            text: manager.page.name + (manager.page.key === "storage" ? "  /  " + manager.outline[manager.outlineIndex]?.name : "")
+            typeRole: "sentence"
+            font.pixelSize: manager.tone.engraved ? 32 : token.pixelSize
+            lineHeight: manager.tone.engraved ? 40 : token.lineHeight
         }
-        Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Lithic.vein }
-        ColumnLayout {
-            Layout.fillHeight: true
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            spacing: 0
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.margins: 24
-                Layout.bottomMargin: 8
-                spacing: 16
-                Label { text: manager.pages[manager.pageIndex][1]; typeRole: "sentence" }
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Lithic.vein }
-                Label {
-                    visible: manager.width >= 880
-                    text: manager.snapshot ? manager.snapshot.processCount + " processes" : "Reading system…"
-                    typeRole: "detail"
-                    numeric: true
-                }
-            }
-            Loader {
-                id: stage
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: 0
-                Layout.minimumHeight: 0
-                onStatusChanged: if (status === Loader.Error) manager.notify("Could not load " + manager.pages[manager.pageIndex][1])
-            }
+        Loader {
+            id: stage
+            enabled: !manager.drawerOpen
+            y: title.visible ? title.y + title.height + 4 : masthead.height
+            width: parent.width
+            height: parent.height - y - 8
+            onStatusChanged: if (status === Loader.Error) manager.notify("Could not load " + manager.page.name)
         }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Lithic.alpha(Lithic.ground, 0.7)
+        visible: manager.drawerOpen
+        MouseArea { anchors.fill: parent; onClicked: manager.focusPage() }
+    }
+    Sidebar {
+        id: sidebar
+        objectName: "sidebar"
+        width: 272
+        height: parent.height
+        visible: manager.wide || manager.drawerOpen
+        onVisibleChanged: if (visible) follow()
     }
 
     Instantiator {
@@ -278,7 +237,7 @@ Window {
         delegate: Shortcut {
             required property int index
             sequence: "Alt+" + (index === 10 ? "A" : index)
-            onActivated: manager.navigate(manager.pages[index][0])
+            onActivated: manager.navigate(manager.pages[index].key)
         }
     }
 

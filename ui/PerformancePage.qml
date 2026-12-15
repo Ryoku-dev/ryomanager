@@ -7,37 +7,48 @@ import "Performance.js" as P
 PageView {
     id: page
     readonly property var snapshot: manager.snapshot
-    readonly property var devices: snapshot ? P.resources(snapshot) : []
+    // Keep the outline delegates in place unless an adapter or drive actually changes.
+    readonly property string inventory: snapshot ? JSON.stringify(P.resources(snapshot)) : "[]"
+    readonly property var devices: JSON.parse(inventory)
+    readonly property var outline: devices.map(device => ({key: device.id, name: device.label}))
     readonly property var selected: devices.find(r => r.id === manager.subpage) || devices[0]
     readonly property var display: selected ? P.describe(snapshot, manager.samples, selected, cpuMode) : null
     property int cpuMode: 0
     readonly property var icons: new Map()
 
     BodyText { visible: !page.snapshot; muted: true; text: "Reading hardware counters…" }
-    Flow {
-        Layout.fillWidth: true
-        spacing: 6
-        Repeater {
-            model: page.devices.length
-            Action {
-                required property int index
-                readonly property var resource: page.devices[index]
-                text: resource?.label || ""
-                primary: page.selected?.id === resource?.id
-                onClicked: manager.navigate("performance/" + resource.id)
-            }
-        }
+    readonly property int visibleSections: 2 + (display?.fields.length ? 1 : 0) + (display?.rowTitle ? 1 : 0)
+    readonly property string resourceName: selected?.label || ""
+    onResourceNameChanged: contentY = 0
+
+    SectionTitle {
+        visible: !!page.display
+        text: page.resourceName + " activity"
+        index: 1
+        total: page.visibleSections
     }
     Panel {
         visible: !!page.display
-        title: page.display?.title || ""
-        Segmented {
+        GridLayout {
             Layout.fillWidth: true
-            visible: page.selected?.id === "cpu"
-            model: ["Overall", "User / kernel", "Logical CPUs"]
-            accessibleName: "Processor graph"
-            currentIndex: page.cpuMode
-            onActivated: index => page.cpuMode = index
+            columns: width < mode.implicitWidth + Lithic.style.size.settingsChoiceMin ? 1 : 2
+            columnSpacing: LithicTokens.space.s4
+            rowSpacing: LithicTokens.space.s2
+            BodyText {
+                text: page.display?.title || ""
+                typeRole: "row"
+                elide: Text.ElideNone
+            }
+            Segmented {
+                id: mode
+                visible: page.selected?.id === "cpu"
+                model: ["Overall", "User / kernel", "Logical CPUs"]
+                accessibleName: "Processor graph"
+                Layout.fillWidth: parent.columns === 1
+                Layout.minimumWidth: 0
+                currentIndex: page.cpuMode
+                onActivated: index => page.cpuMode = index
+            }
         }
         // Use stable integer models throughout. A new snapshot updates readings
         // in place without reconstructing charts or stealing keyboard focus.
@@ -47,8 +58,8 @@ PageView {
             readonly property bool cores: page.selected?.id === "cpu" && page.cpuMode === 2
             readonly property int count: page.display?.graphs.length || 0
             columns: cores ? Math.max(1, Math.floor(width / 224)) : count < 2 || width < 500 ? 1 : 2
-            columnSpacing: 16
-            rowSpacing: 12
+            columnSpacing: LithicTokens.space.s5
+            rowSpacing: LithicTokens.space.s4
             uniformCellWidths: true
             Repeater {
                 model: plots.count
@@ -58,16 +69,25 @@ PageView {
                     Layout.columnSpan: plots.count === 3 && index === 0 && !plots.cores ? plots.columns : 1
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
-                    spacing: 4
+                    readonly property bool primaryGraph: !plots.cores && (plots.count === 1 || (plots.count === 3 && index === 0))
+                    spacing: LithicTokens.space.s2
                     RowLayout {
                         Layout.fillWidth: true
-                        BodyText { muted: true; text: graph?.label || "" }
-                        Label { numeric: true; text: graph?.value || "" }
+                        BodyText {
+                            muted: true
+                            typeRole: plots.cores ? "detail" : "body"
+                            text: graph?.label || ""
+                        }
+                        Label {
+                            typeRole: plots.cores ? "row" : primaryGraph ? "sentence" : "section"
+                            numeric: true
+                            text: graph?.value || ""
+                        }
                     }
                     Chart {
                         values: graph?.series || []
                         ceiling: graph?.max || 0
-                        Layout.preferredHeight: plots.cores ? 54 : plots.count > 2 && (plots.count !== 3 || index > 0) ? 90 : 130
+                        Layout.preferredHeight: plots.cores ? 64 : primaryGraph ? Math.min(246, Math.max(140, width * 0.23)) : 124
                         Accessible.name: graph?.label || ""
                     }
                 }
@@ -79,6 +99,7 @@ PageView {
             readonly property var memory: page.snapshot?.memory
             RowLayout {
                 Layout.fillWidth: true
+                spacing: LithicTokens.space.s4
                 Repeater {
                     model: 3
                     ColumnLayout {
@@ -94,33 +115,48 @@ PageView {
                             alertAt: index === 0 ? 0.9 : 2
                             bladeInk: Lithic.goldInk
                         }
-                        BodyText { text: F.bytes(size) }
+                        BodyText { typeRole: "row"; numeric: true; text: F.bytes(size) }
                     }
                 }
             }
-            BladeMeter {
-                Layout.fillWidth: true
-                visible: parent.memory?.swapTotal > 0
-                value: visible ? parent.memory.swapUsed / parent.memory.swapTotal : 0
-                Accessible.name: "Swap in use"
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !!page.display?.graphs.length
+            BodyText {
+                muted: true
+                typeRole: "detail"
+                numeric: true
+                readonly property real span: (page.snapshot?.timestampMs || 0) - (manager.samples[0]?.timestampMs || 0)
+                text: span > 0 ? F.duration(span / 1000) + " ago" : "First sample"
+            }
+            Label {
+                typeRole: "detail"
+                numeric: true
+                text: manager.samples.length + " samples · " + ((page.snapshot?.sampleMs || 0) / 1000).toFixed(1) + " s interval"
+            }
+            BodyText {
+                muted: true
+                typeRole: "detail"
+                horizontalAlignment: Text.AlignRight
+                text: "Now"
             }
         }
-        BodyText { visible: !!text; muted: true; text: page.display?.note || "" }
-        BodyText {
-            visible: !!page.display?.graphs.length
-            muted: true
-            text: manager.samples.length + " / 60 samples · " + ((page.snapshot?.sampleMs || 0) / 1000).toFixed(1)
-                + " s per sample"
-        }
+        BodyText { visible: !!text; typeRole: "detail"; muted: true; text: page.display?.note || "" }
+    }
+    SectionTitle {
+        visible: !!page.display?.fields.length
+        text: "Details"
+        index: 2
+        total: page.visibleSections
     }
     Panel {
-        title: "Details"
         visible: !!page.display?.fields.length
         GridLayout {
             Layout.fillWidth: true
-            columns: Math.max(1, Math.floor(width / 195))
-            columnSpacing: 18
-            rowSpacing: 14
+            columns: Math.max(2, Math.min(4, Math.floor(width / 210)))
+            columnSpacing: LithicTokens.space.s5
+            rowSpacing: LithicTokens.space.s4
             uniformCellWidths: true
             Repeater {
                 model: page.display?.fields.length || 0
@@ -130,16 +166,21 @@ PageView {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.alignment: Qt.AlignTop
-                    spacing: 2
-                    BodyText { muted: true; text: field?.label || "" }
-                    BodyText { text: field?.value || "" }
+                    spacing: Lithic.style.size.settingsDetailGap
+                    BodyText { typeRole: "detail"; muted: true; text: field?.label || "" }
+                    BodyText { typeRole: "row"; numeric: true; text: field?.value || "" }
                 }
             }
         }
     }
+    SectionTitle {
+        visible: !!page.display?.rowTitle
+        text: page.display?.rowTitle || ""
+        index: page.visibleSections - 1
+        total: page.visibleSections
+    }
     Panel {
         visible: !!page.display?.rowTitle
-        title: page.display?.rowTitle || ""
         Repeater {
             model: page.display?.rows.length || 0
             DataRow {
@@ -156,16 +197,21 @@ PageView {
             muted: true
         }
     }
+    SectionTitle {
+        visible: !!page.display
+        text: page.selected?.id === "energy" ? "Energy impact" : "Top process groups"
+        index: page.visibleSections
+        total: page.visibleSections
+    }
     Panel {
         visible: !!page.display
-        title: page.selected?.id === "energy" ? "Energy impact" : "Top process groups"
         Repeater {
             model: page.display?.leaders.length || 0
             RowLayout {
                 required property int index
                 readonly property var leader: page.display?.leaders[index]
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: LithicTokens.space.s3
                 ProcessIcon {
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 24

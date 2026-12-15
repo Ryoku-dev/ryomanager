@@ -122,26 +122,62 @@ ListView {
     clip: true
     reuseItems: true
     boundsBehavior: Flickable.StopAtBounds
-    model: report ? (largest ? report.largest : report.items) : []
+    readonly property var rows: report ? (largest ? report.largest : report.items) : []
+    readonly property int chunk: 16
+    readonly property var space: LithicTokens.space
+    model: Math.ceil(rows.length / chunk)
+    spacing: space.s3
     ScrollRail { parent: root; anchors.right: parent.right; height: root.height; flickable: root }
 
     header: ColumnLayout {
         x: 24
         width: root.width - 48
-        spacing: 12
-        Flow {
-            Layout.topMargin: 16
+        spacing: root.space.s3
+        Slab {
             Layout.fillWidth: true
-            spacing: 8
-            Action { text: "Scan home"; primary: true; enabled: !root.busy; onClicked: root.scan("") }
-            Action { text: "Scan this computer"; enabled: !root.busy; onClicked: root.scan("/") }
-            Action { text: "Choose folder"; enabled: !root.busy; onClicked: chooser.open() }
-            Action {
-                text: "Stop"
-                visible: root.scanning
-                onClicked: {
-                    root.cancel()
-                    manager.notify("The scan was stopped.")
+            Layout.topMargin: root.space.s4
+            Column {
+                width: parent.width
+                SettingRow {
+                    width: parent.width
+                    stacked: true
+                    first: true
+                    title: "Scan folders"
+                    detail: !root.report && !root.scanning
+                        ? "Scans read sizes only. They stay on this file system, count hard links once and leave snapshots out." : ""
+                    Flow {
+                        width: parent.width
+                        spacing: root.space.s2
+                        Action { text: "Scan home"; glyph: "home"; enabled: !root.busy; onClicked: root.scan("") }
+                        Action { text: "This computer"; glyph: "computer"; enabled: !root.busy; onClicked: root.scan("/") }
+                        Action { text: "Choose folder"; glyph: "folder_open"; enabled: !root.busy; onClicked: chooser.open() }
+                        Plaque {
+                            kind: "quiet"
+                            small: true
+                            glyph: "stop"
+                            text: "Stop"
+                            visible: root.scanning
+                            onClicked: {
+                                root.cancel()
+                                manager.notify("The scan was stopped.")
+                            }
+                        }
+                    }
+                }
+                SettingRow {
+                    visible: !!root.trash?.items
+                    width: parent.width
+                    title: "Trash"
+                    detail: root.trash ? F.bytes(root.trash.bytes) + " in " + F.number(root.trash.items)
+                        + (root.trash.items === 1 ? " item" : " items") : ""
+                    Plaque {
+                        text: "Empty Trash"
+                        glyph: "delete"
+                        enabled: !root.busy
+                        kind: "quiet"
+                        small: true
+                        onClicked: root.emptyTrash()
+                    }
                 }
             }
         }
@@ -159,25 +195,12 @@ ListView {
             elide: Text.ElideMiddle
         }
         RowLayout {
-            visible: !!root.trash?.items
-            BodyText {
-                text: root.trash ? "Trash · " + F.bytes(root.trash.bytes) + " in " + F.number(root.trash.items)
-                    + (root.trash.items === 1 ? " item" : " items") : ""
-            }
-            Action { text: "Empty Trash"; danger: true; enabled: !root.busy; onClicked: root.emptyTrash() }
-        }
-        BodyText {
-            visible: !root.report && !root.scanning
-            muted: true
-            text: "Scans read sizes only. They stay on this file system, count hard links once and leave snapshots out."
-        }
-        RowLayout {
             visible: !!root.report
             BodyText {
                 text: root.report ? F.bytes(root.report.bytes) + " · " + F.number(root.report.files)
                     + " files · " + root.report.seconds.toFixed(1) + " s" : ""
             }
-            Action { text: "Scan again"; enabled: !root.busy; onClicked: root.scan(root.report.root) }
+            Plaque { kind: "quiet"; small: true; text: "Scan again"; glyph: "refresh"; enabled: !root.busy; onClicked: root.scan(root.report.root) }
         }
         Flow {
             id: pathBar
@@ -205,10 +228,11 @@ ListView {
             spacing: 8
             Action {
                 text: "Back"
+                glyph: "arrow_back"
                 visible: root.trail.length > 1
                 onClicked: root.open(root.trail[root.trail.length - 2].path)
             }
-            Action { text: "Open in Files"; onClicked: manager.call("OpenFolder", [root.report.path]) }
+            Plaque { kind: "quiet"; small: true; glyph: "open_in_new"; text: "Open in Files"; onClicked: manager.call("OpenFolder", [root.report.path]) }
             Segmented {
                 visible: !!root.report?.largest?.length
                 accessibleName: "Folder contents"
@@ -225,62 +249,87 @@ ListView {
                     ? "Compression and shared copies save space."
                     : "The rest includes snapshots, file system records and folders only an administrator can read.")
         }
-        Item { implicitHeight: 4 }
+        GroupHeader {
+            Layout.fillWidth: true
+            title: root.largest ? "Largest files" : "Folder contents"
+            count: root.rows.length
+        }
     }
 
-    delegate: ColumnLayout {
-        id: row
-        required property var modelData
-        readonly property var entry: modelData
-        readonly property string path: entry.path || root.join(root.report?.path || "", entry.name)
-        readonly property string name: path.slice(path.lastIndexOf("/") + 1)
-        readonly property string note: {
-            const changed = "changed " + new Date(entry.modified).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
-            if (entry.path) return (path.slice(0, path.lastIndexOf("/")) || "/") + " · " + changed
-            if (!entry.directory) return "File, " + changed
-            return F.number(entry.files) + " files" + (entry.skipped ? " · " + F.number(entry.skipped) + " unreadable" : "")
-        }
-
+    delegate: Slab {
+        id: slab
+        required property int index
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         width: root.width - 48
-        spacing: 4
-
-        RowLayout {
-            Layout.fillWidth: true
-            DataRow {
-                title: row.name
-                detail: row.note
-                value: F.bytes(row.entry.bytes) + " · " + F.percent(100 * row.entry.bytes / Math.max(1, root.report?.bytes || 0))
-                interactive: !!row.entry.directory && !root.busy
-                onClicked: root.open(row.path)
+        Column {
+            width: parent.width
+            Repeater {
+                model: root.rows.slice(slab.index * root.chunk, (slab.index + 1) * root.chunk)
+                SettingRow {
+                    id: row
+                    required property int index
+                    required property var modelData
+                    readonly property var entry: modelData
+                    readonly property string path: entry.path || root.join(root.report?.path || "", entry.name)
+                    readonly property string name: path.slice(path.lastIndexOf("/") + 1)
+                    readonly property string note: {
+                        const changed = "changed " + new Date(entry.modified).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+                        if (entry.path) return (path.slice(0, path.lastIndexOf("/")) || "/") + " · " + changed
+                        if (!entry.directory) return "File, " + changed
+                        return F.number(entry.files) + " files" + (entry.skipped ? " · " + F.number(entry.skipped) + " unreadable" : "")
+                    }
+                    width: parent.width
+                    first: index === 0
+                    title: name + (entry.directory ? "  ›" : "")
+                    Accessible.name: name
+                    detail: note + "\n" + F.bytes(entry.bytes) + " · " + F.percent(100 * entry.bytes / Math.max(1, root.report?.bytes || 0))
+                    activatable: !!entry.directory && !root.busy
+                    onActivated: root.open(path)
+                    BladeMeter {
+                        visible: row.width >= 670
+                        width: row.width / 5
+                        anchors.verticalCenter: parent.verticalCenter
+                        value: row.entry.bytes / Math.max(1, root.rows[0]?.bytes || 0)
+                        alertAt: 2
+                    }
+                    Grid {
+                        columns: row.width < 510 ? 1 : 2
+                        spacing: root.space.s1
+                        Plaque {
+                            kind: "quiet"
+                            small: true
+                            text: "In use by"
+                            glyph: "search"
+                            accessibleName: "Find apps using " + row.name
+                            onClicked: manager.navigate("files/" + row.path)
+                        }
+                        Plaque {
+                            // Reserve the same column for protected directories on wide screens.
+                            kind: "quiet"
+                            small: true
+                            visible: row.width >= 670 || !!row.entry.canTrash
+                            opacity: row.entry.canTrash ? 1 : 0
+                            Accessible.ignored: !row.entry.canTrash
+                            enabled: !!row.entry.canTrash && !root.busy
+                            glyph: "delete"
+                            text: "Trash"
+                            accessibleName: "Move " + row.name + " to Trash"
+                            onClicked: root.moveToTrash(row.path, row.name, row.entry.bytes)
+                        }
+                    }
+                }
             }
-            Plaque { kind: "quiet"; small: true; text: "In use by"; onClicked: manager.navigate("files/" + row.path) }
-            Plaque {
-                kind: "dangerLine"
-                small: true
-                visible: !!row.entry.canTrash
-                enabled: !root.busy
-                text: "Trash"
-                accessibleName: "Move " + row.name + " to Trash"
-                onClicked: root.moveToTrash(row.path, row.name, row.entry.bytes)
-            }
-        }
-        BladeMeter {
-            Layout.fillWidth: true
-            value: row.entry.bytes / Math.max(1, root.model?.[0]?.bytes || 0)
-            Layout.preferredHeight: Lithic.style.size.hairline * 2
-            Layout.bottomMargin: 6
-            alertAt: 2
         }
     }
 
     footer: ColumnLayout {
         x: 24
         width: root.width - 48
-        BodyText { visible: !!root.report && !root.count; text: "No readable files or folders here." }
+        Item { implicitHeight: root.space.s2 }
+        BodyText { visible: !!root.report && !root.rows.length; text: "No readable files or folders here." }
         BodyText {
-            visible: !!root.report && !root.largest && root.report.entries > root.count
-            text: visible ? "Showing the largest " + root.count + " of " + F.number(root.report.entries) + " entries." : ""
+            visible: !!root.report && !root.largest && root.report.entries > root.rows.length
+            text: visible ? "Showing the largest " + root.rows.length + " of " + F.number(root.report.entries) + " entries." : ""
             muted: true
         }
         BodyText {

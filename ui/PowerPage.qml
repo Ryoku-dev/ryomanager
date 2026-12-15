@@ -64,22 +64,52 @@ PageView {
         onActivated: page.setProfile(page.previous, true)
     }
 
+    readonly property bool hasBattery: battery?.batteryPercent != null
+    readonly property string source: battery?.source === "ac" ? "Plugged in"
+                                     : battery?.source === "battery" ? "On battery" : "Power source unknown"
+    readonly property string profile: names[report?.active_profile] || ""
+
     RowLayout {
         Layout.fillWidth: true
+        spacing: LithicTokens.space.s3
         BodyText {
-            muted: true
-            text: page.pending === "Power" ? "Reading power settings…"
-                : page.pending ? "Applying changes…"
-                : "Balance performance and battery life with the system profile."
+            typeRole: "proof"
+            text: page.errorMessage || (page.pending && page.pending !== "Power" ? "Applying changes…"
+                : page.report ? [page.profile, page.source].filter(Boolean).join(" · ") : "Reading power settings…")
+            ink: page.errorMessage ? Lithic.jasper : Lithic.fg2
         }
-        Action { text: "Refresh"; enabled: !page.pending; onClicked: page.request("Power", []) }
+        Plaque {
+            visible: !!page.previous
+            kind: "tonal"
+            small: true
+            glyph: "undo"
+            text: "Undo"
+            accessibleName: "Return to " + (page.names[page.previous] || "the previous profile")
+            enabled: !page.pending
+            onClicked: page.setProfile(page.previous, true)
+        }
+        Plaque {
+            kind: "quiet"
+            small: true
+            glyph: "refresh"
+            text: page.errorMessage ? "Retry" : "Refresh"
+            enabled: !page.pending
+            onClicked: page.request("Power", [])
+        }
     }
-    BodyText { visible: !!text; text: page.errorMessage; color: Lithic.amber }
+
+    sectionItems: [
+        {name: modeHeading.text, item: modeHeading},
+        {name: batteryHeading.text, item: batteryHeading}
+    ]
+    SectionTitle { id: modeHeading; text: "Power mode"; index: 1; total: 2 }
     Panel {
-        title: "Power mode"
-        RowLayout {
+        Column {
             Layout.fillWidth: true
-            DataRow {
+            SettingRow {
+                id: mode
+                width: parent.width
+                first: true
                 title: "System profile"
                 detail: {
                     switch (page.report?.active_profile) {
@@ -89,95 +119,150 @@ PageView {
                     default: return page.pending ? "Reading profile…" : "The profile service is unavailable."
                     }
                 }
+                stacked: profiles.visible && width < profiles.implicitWidth + Lithic.style.size.settingsChoiceMin
+                Segmented {
+                    id: profiles
+                    visible: page.profiles.length > 0
+                    enabled: !page.pending
+                    width: mode.stacked ? parent.width : implicitWidth
+                    accessibleName: "Power profile"
+                    model: page.profiles.map(id => page.names[id])
+                    readonly property int active: page.profiles.indexOf(page.report?.active_profile)
+                    Binding on currentIndex { value: profiles.active }
+                    onActivated: index => {
+                        page.setProfile(page.profiles[index])
+                        currentIndex = active
+                    }
+                }
             }
-            Choice {
-                visible: page.profiles.length > 0
-                enabled: !page.pending
-                Accessible.name: "Power profile"
-                options: page.profiles.map(id => page.names[id])
-                currentIndex: page.profiles.indexOf(page.report?.active_profile)
-                onSelected: index => page.setProfile(page.profiles[index])
+            SettingRow {
+                width: parent.width
+                title: "Processor"
+                detail: manager.snapshot?.cpu.governor ? "Active governor · " + manager.snapshot.cpu.governor : "Governor unavailable"
+                activatable: true
+                onActivated: manager.navigate("performance/cpu")
+                Plaque {
+                    kind: "quiet"
+                    small: true
+                    glyph: "show_chart"
+                    text: "CPU activity"
+                    onClicked: manager.navigate("performance/cpu")
+                }
             }
-        }
-        RowLayout {
-            visible: !!page.previous
-            Layout.fillWidth: true
-            BodyText { text: "Profile changed to " + (page.names[page.report?.active_profile] || "system default") }
-            Action { text: "Undo"; enabled: !page.pending; onClicked: page.setProfile(page.previous, true) }
-        }
-        DataRow {
-            title: "Processor"
-            detail: manager.snapshot?.cpu.governor ? "Active governor · " + manager.snapshot.cpu.governor : "Governor unavailable"
-            value: "CPU activity"
-            interactive: true
-            onClicked: manager.navigate("performance/cpu")
-        }
-        DataRow {
-            visible: !!page.report?.aspm_supported
-            title: "PCIe power saving"
-            detail: "Power policy for idle devices"
-            value: page.report?.aspm || ""
-        }
-        DataRow {
-            title: "Graphics"
-            detail: page.report?.graphics ? "Current mode · " + page.report.graphics
-                                        : (manager.snapshot?.gpus || []).map(g => g.name).join(", ")
-            value: "Graphics settings"
-            interactive: true
-            onClicked: manager.call("OpenSettings", ["graphics"])
-        }
-    }
-    Panel {
-        title: "Power source · " + (page.battery?.source === "ac" ? "AC power"
-                                  : page.battery?.source === "battery" ? "Battery" : "Unknown")
-        DataRow {
-            title: page.battery?.batteryPercent == null ? "No battery reading"
-                 : F.percent(page.battery.batteryPercent) + " · " + (page.battery.batteryStatus || "Battery")
-            detail: [page.battery?.batteryPower == null ? "" : page.battery.batteryPower.toFixed(1) + " W draw",
-                     page.battery?.timeToEmptySeconds == null ? "" : F.duration(page.battery.timeToEmptySeconds) + " left"]
-                    .filter(Boolean).join(" · ")
-            value: "Energy use"
-            interactive: true
-            onClicked: manager.navigate("performance/energy")
-        }
-        BladeProgress {
-            visible: page.battery?.batteryPercent != null
-            Layout.fillWidth: true
-            value: (page.battery?.batteryPercent || 0) / 100
-            Accessible.name: "Battery charge"
-        }
-        DataRow {
-            readonly property bool hasHealth: page.battery?.batteryEnergyDesign > 0 && page.battery?.batteryEnergyFull != null
-            visible: hasHealth || page.battery?.cycleCount != null
-            title: "Battery health"
-            detail: hasHealth ? F.percent(100 * page.battery.batteryEnergyFull / page.battery.batteryEnergyDesign)
-                              + " of design capacity" : "Design capacity unavailable"
-            value: page.battery?.cycleCount != null ? page.battery.cycleCount + " cycles" : ""
-        }
-        RowLayout {
-            visible: !!page.report?.charge_limit_supported
-            Layout.fillWidth: true
-            DataRow {
-                title: "Charge limit"
-                detail: "Stopping at 80% helps preserve battery health when mostly plugged in."
+            SettingRow {
+                visible: !!page.report?.aspm_supported
+                width: parent.width
+                title: "PCIe power saving"
+                detail: "Power policy for idle devices"
+                Label { typeRole: "proof"; text: page.report?.aspm || "" }
             }
-            Choice {
-                enabled: !page.pending
-                Accessible.name: "Charge limit"
-                options: page.limits.map(n => n === 100 ? "Charge fully" : n + "%")
-                currentIndex: page.limits.indexOf(page.report?.charge_limit)
-                onSelected: index => {
-                    if (page.limits[index] !== page.report.charge_limit)
-                        page.request("SetChargeLimit", [page.limits[index]])
+            SettingRow {
+                width: parent.width
+                title: "Graphics"
+                detail: page.report?.graphics ? "Current mode · " + page.report.graphics
+                                              : (manager.snapshot?.gpus || []).map(g => g.name).join(", ")
+                activatable: true
+                onActivated: manager.call("OpenSettings", ["graphics"])
+                Plaque {
+                    kind: "quiet"
+                    small: true
+                    glyph: "open_in_new"
+                    text: "Graphics settings"
+                    onClicked: manager.call("OpenSettings", ["graphics"])
                 }
             }
         }
-        DataRow {
-            title: "Power and sleep"
-            detail: "Choose when the screen dims, locks and sleeps."
-            value: "Power settings"
-            interactive: true
-            onClicked: manager.call("OpenSettings", ["power"])
+    }
+    SectionTitle { id: batteryHeading; text: page.hasBattery ? "Battery and charging" : "Power source"; index: 2; total: 2 }
+    Panel {
+        Column {
+            Layout.fillWidth: true
+            SettingRow {
+                width: parent.width
+                first: true
+                title: page.hasBattery ? F.percent(page.battery.batteryPercent) + " · " + (page.battery.batteryStatus || "Battery")
+                                       : page.source
+                detail: page.hasBattery
+                    ? [page.battery?.batteryPower == null ? "" : page.battery.batteryPower.toFixed(1) + " W draw",
+                       page.battery?.timeToEmptySeconds == null ? "" : F.duration(page.battery.timeToEmptySeconds) + " left"]
+                       .filter(Boolean).join(" · ") : "No battery reading"
+                activatable: true
+                onActivated: manager.navigate("performance/energy")
+                Plaque {
+                    kind: "quiet"
+                    small: true
+                    glyph: "bolt"
+                    text: "Energy use"
+                    onClicked: manager.navigate("performance/energy")
+                }
+            }
+            BladeProgress {
+                visible: page.hasBattery
+                width: parent.width
+                value: (page.battery?.batteryPercent || 0) / 100
+                Accessible.name: "Battery charge"
+            }
+            SettingRow {
+                width: parent.width
+                readonly property bool hasHealth: page.battery?.batteryEnergyDesign > 0 && page.battery?.batteryEnergyFull != null
+                visible: hasHealth || page.battery?.cycleCount != null
+                title: "Battery health"
+                detail: hasHealth ? F.percent(100 * page.battery.batteryEnergyFull / page.battery.batteryEnergyDesign)
+                                  + " of design capacity" : "Design capacity unavailable"
+                Label {
+                    typeRole: "proof"
+                    numeric: true
+                    text: page.battery?.cycleCount != null ? page.battery.cycleCount + " cycles" : ""
+                }
+            }
+            SettingRow {
+                id: charge
+                visible: !!page.report?.charge_limit_supported
+                width: parent.width
+                stacked: segments.visible && width < segments.implicitWidth + Lithic.style.size.settingsChoiceMin
+                title: "Charge limit"
+                detail: "Stopping at 80% helps preserve battery health when mostly plugged in."
+                function select(index) {
+                    if (page.limits[index] !== page.report.charge_limit)
+                        page.request("SetChargeLimit", [page.limits[index]])
+                }
+                Segmented {
+                    id: segments
+                    visible: page.limits.length <= 5 && charge.width >= implicitWidth
+                    width: charge.stacked ? parent.width : implicitWidth
+                    enabled: !page.pending
+                    accessibleName: "Charge limit"
+                    model: page.limits.map(n => n + "%")
+                    readonly property int active: page.limits.indexOf(page.report?.charge_limit)
+                    Binding on currentIndex { value: segments.active }
+                    onActivated: index => {
+                        charge.select(index)
+                        currentIndex = active
+                    }
+                }
+                Choice {
+                    visible: !segments.visible
+                    enabled: !page.pending
+                    Accessible.name: "Charge limit"
+                    options: page.limits.map(n => n === 100 ? "Charge fully" : n + "%")
+                    currentIndex: segments.active
+                    onSelected: index => charge.select(index)
+                }
+            }
+            SettingRow {
+                width: parent.width
+                title: "Power and sleep"
+                detail: "Choose when the screen dims, locks and sleeps."
+                activatable: true
+                onActivated: manager.call("OpenSettings", ["power"])
+                Plaque {
+                    kind: "quiet"
+                    small: true
+                    glyph: "open_in_new"
+                    text: "Power settings"
+                    onClicked: manager.call("OpenSettings", ["power"])
+                }
+            }
         }
     }
 }

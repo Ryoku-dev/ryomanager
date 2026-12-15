@@ -45,12 +45,22 @@ func appKey(r appRecord) string {
 // Only these come from a package manager that can take the app away again.
 var removableSources = []string{"pacman", "dnf", "xbps", "aur", "flatpak"}
 
+// An older or partial catalogue may report a desktop component as a regular
+// package. Apply the same policy to the inventory and the removal action.
+func (r appRecord) builtIn() bool {
+	return r.Builtin || r.Package == "ryoku-desktop" || r.Package == "ryomanager" || r.Package == "ryostore" ||
+		r.own && (r.ID == "ryomanager" || r.ID == "ryostore")
+}
+
 func (r appRecord) canRemove() bool {
+	if r.builtIn() {
+		return false
+	}
 	if r.own {
-		return r.Installed && r.Removable && !r.Builtin
+		return r.Installed && r.Removable
 	}
 	// The system package list can arrive without the Ryoku catalogue.
-	return r.Package != "" && r.Package != "ryomanager" && !strings.HasPrefix(r.Package, "-") && !strings.HasPrefix(r.Package, "ryoku-") && slices.Contains(removableSources, r.Source)
+	return r.Package != "" && !strings.HasPrefix(r.Package, "-") && !strings.HasPrefix(r.Package, "ryoku-") && slices.Contains(removableSources, r.Source)
 }
 
 // Root work goes through Ryoku's own package helper. It stops when its stdin closes.

@@ -67,7 +67,7 @@ The matching Ryoku command catalog lists these commands in **Super+K**. Ryoni di
 
 `pacing_linux.c` lets WebKitGTK and GTK follow the display's refresh rate on Wayland. Long lists skip the rows outside the view.
 
-When the NVIDIA DRM driver is loaded, RyoManager disables WebKit's DMA-BUF renderer by default to avoid a blank window. To try the accelerated path, quit RyoManager and run `WEBKIT_DISABLE_DMABUF_RENDERER=0 ryomanager`. To use the fallback on another driver, run `WEBKIT_DISABLE_DMABUF_RENDERER=1 ryomanager`.
+RyoManager uses software rendering for its WebKit view by default so it can open even when EGL cannot create a display. This only affects RyoManager. To try hardware acceleration, quit RyoManager completely and run `RYOMANAGER_GPU=1 ryomanager`. If the window opens blank, close it and launch normally.
 
 ## Releases
 

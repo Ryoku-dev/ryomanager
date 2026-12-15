@@ -26,7 +26,6 @@ func main() {
 		}
 		return
 	}
-	configureWebKit("/sys/module")
 	app := NewApp()
 	app.page = page
 	single := &options.SingleInstanceLock{UniqueId: "dev.ryoku.ryomanager", OnSecondInstanceLaunch: app.reopen}
@@ -48,7 +47,7 @@ func main() {
 		OnStartup:  app.startup,
 		OnShutdown: app.shutdown,
 		Linux: &linux.Options{
-			WebviewGpuPolicy: linux.WebviewGpuPolicyAlways,
+			WebviewGpuPolicy: webviewGpuPolicy(),
 		},
 		Bind: []interface{}{
 			app,
@@ -58,16 +57,13 @@ func main() {
 	}
 }
 
-// WebKit can leave the whole window blank when importing DMA-BUFs on NVIDIA.
-// Select its fallback before GTK starts, keeping explicit renderer choices.
-func configureWebKit(modules string) {
-	const key = "WEBKIT_DISABLE_DMABUF_RENDERER"
-	if _, set := os.LookupEnv(key); set {
-		return
+// WebKit's web process can abort while opening its EGL display, before the
+// first frame. A loaded driver or a DMA-BUF setting cannot prove EGL works.
+func webviewGpuPolicy() linux.WebviewGpuPolicy {
+	if os.Getenv("RYOMANAGER_GPU") == "1" {
+		return linux.WebviewGpuPolicyAlways
 	}
-	if _, err := os.Stat(filepath.Join(modules, "nvidia_drm")); err == nil {
-		_ = os.Setenv(key, "1")
-	}
+	return linux.WebviewGpuPolicyNever
 }
 
 // startPage reads "--page storage/apps". The page itself checks the name.

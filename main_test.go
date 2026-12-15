@@ -1,34 +1,22 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
+
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 )
 
 func TestWebKitRenderer(t *testing.T) {
-	const key = "WEBKIT_DISABLE_DMABUF_RENDERER"
-	modules := t.TempDir()
-	t.Setenv(key, "0")
-	if err := os.Unsetenv(key); err != nil {
-		t.Fatal(err)
-	}
-	configureWebKit(modules)
-	if _, set := os.LookupEnv(key); set {
-		t.Fatal("changed the renderer without the NVIDIA driver")
+	t.Setenv("RYOMANAGER_GPU", "")
+	for _, dmabuf := range []string{"", "0", "1"} {
+		t.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", dmabuf)
+		if webviewGpuPolicy() != linux.WebviewGpuPolicyNever {
+			t.Errorf("expected software rendering with WEBKIT_DISABLE_DMABUF_RENDERER=%q", dmabuf)
+		}
 	}
 
-	if err := os.Mkdir(filepath.Join(modules, "nvidia_drm"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	configureWebKit(modules)
-	if got := os.Getenv(key); got != "1" {
-		t.Fatalf("NVIDIA default = %q, want 1", got)
-	}
-
-	t.Setenv(key, "0")
-	configureWebKit(modules)
-	if got := os.Getenv(key); got != "0" {
-		t.Fatalf("overrode the user's renderer setting with %q", got)
+	t.Setenv("RYOMANAGER_GPU", "1")
+	if webviewGpuPolicy() != linux.WebviewGpuPolicyAlways {
+		t.Fatal("ignored the app-specific GPU opt-in")
 	}
 }

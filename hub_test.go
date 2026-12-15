@@ -34,6 +34,7 @@ func TestAppCommands(t *testing.T) {
 		{appRecord{Source: "pacman", Package: "mpv"}, "remove", "pkexec ryoku-host apps --stdin-cancel remove --manager pacman mpv"},
 		{appRecord{Source: "flatpak", Package: "org.x.Y"}, "remove", "gpk remove -m flatpak --yes --events org.x.Y"},
 		{appRecord{Source: "pacman", Package: "ryoku-desktop"}, "remove", ""},
+		{appRecord{Source: "pacman", Package: "ryomanager"}, "remove", ""},
 		{appRecord{Source: "local", Package: ""}, "remove", ""},
 		{appRecord{Source: "pacman", Package: "--root"}, "remove", ""},
 		{appRecord{Source: "pacman", Package: "mpv"}, "install", ""},

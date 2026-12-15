@@ -50,7 +50,8 @@ func (r appRecord) canRemove() bool {
 	if r.own {
 		return r.Installed && r.Removable && !r.Builtin
 	}
-	return r.Package != "" && !strings.HasPrefix(r.Package, "-") && !strings.HasPrefix(r.Package, "ryoku-") && slices.Contains(removableSources, r.Source)
+	// The system package list can arrive without the Ryoku catalogue.
+	return r.Package != "" && r.Package != "ryomanager" && !strings.HasPrefix(r.Package, "-") && !strings.HasPrefix(r.Package, "ryoku-") && slices.Contains(removableSources, r.Source)
 }
 
 // Root work goes through Ryoku's own package helper. It stops when its stdin closes.

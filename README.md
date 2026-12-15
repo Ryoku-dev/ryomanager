@@ -65,7 +65,9 @@ The matching Ryoku command catalog lists these commands in **Super+K**. Ryoni di
 
 ## Performance
 
-WebKitGTK ticks at 60 frames per second on Wayland whatever the display can do. `pacing_linux.c` replaces the two calls that set that pace, so the window draws on the GPU at the refresh rate of the fastest display. Long lists skip the rows outside the view.
+`pacing_linux.c` lets WebKitGTK and GTK follow the display's refresh rate on Wayland. Long lists skip the rows outside the view.
+
+When the NVIDIA DRM driver is loaded, RyoManager disables WebKit's DMA-BUF renderer by default to avoid a blank window. To try the accelerated path, quit RyoManager and run `WEBKIT_DISABLE_DMABUF_RENDERER=0 ryomanager`. To use the fallback on another driver, run `WEBKIT_DISABLE_DMABUF_RENDERER=1 ryomanager`.
 
 ## Releases
 

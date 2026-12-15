@@ -26,6 +26,7 @@ func main() {
 		}
 		return
 	}
+	configureWebKit("/sys/module")
 	app := NewApp()
 	app.page = page
 	single := &options.SingleInstanceLock{UniqueId: "dev.ryoku.ryomanager", OnSecondInstanceLaunch: app.reopen}
@@ -54,6 +55,18 @@ func main() {
 		},
 	}); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// WebKit can leave the whole window blank when importing DMA-BUFs on NVIDIA.
+// Select its fallback before GTK starts, keeping explicit renderer choices.
+func configureWebKit(modules string) {
+	const key = "WEBKIT_DISABLE_DMABUF_RENDERER"
+	if _, set := os.LookupEnv(key); set {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(modules, "nvidia_drm")); err == nil {
+		_ = os.Setenv(key, "1")
 	}
 }
 

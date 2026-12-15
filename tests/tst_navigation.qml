@@ -18,6 +18,13 @@ TestCase {
         signal navigate(string page)
         signal appearanceChanged()
         function call(id, method, args) {
+            if (method === "Applications") {
+                const apps = ["Browser", "Editor"].map(name => ({
+                    key: name, name, package: name, source: "local", bytes: 1024, builtin: false, canRemove:false
+                }))
+                response(id, JSON.stringify({apps, count:2, total:2048}), "")
+            }
+            if (method === "AppData") response(id, "[]", "")
             if (method === "Version") response(id, '"0.6.2"', "")
             if (method === "Plate") response(id, '""', "")
         }
@@ -49,6 +56,23 @@ TestCase {
         tryCompare(window, "pageIndex", 0)
         compare(sidebar.search.text, "")
         verify(!sidebar.visible)
+        window.close()
+    }
+    function test_filterKeepsFocus() {
+        const window = createTemporaryObject(app, testCase)
+        window.requestActivate()
+        tryCompare(window, "active", true)
+        nativeBridge.navigate("storage/apps")
+        const field = findChild(window.contentItem, "appFilter")
+        verify(field)
+        field.forceActiveFocus()
+        tryCompare(field, "activeFocus", true)
+        field.text = "E"
+        wait(25)
+        verify(field.activeFocus)
+        field.text = "Edit"
+        wait(25)
+        verify(field.activeFocus)
         window.close()
     }
     function test_resourceSearch() {

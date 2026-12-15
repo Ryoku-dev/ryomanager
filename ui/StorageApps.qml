@@ -223,6 +223,9 @@ ListView {
 
     header: ColumnLayout {
         id: head
+        // The software scene graph can leave cut controls over the page title
+        // while ListView repositions the growing header after inventory arrives.
+        layer.enabled: true
         x: (root.width - width) / 2
         width: root.columnWidth
         spacing: LithicTokens.space.s3
@@ -291,11 +294,17 @@ ListView {
                 spacing: LithicTokens.space.s3
                 Search {
                     id: find
+                    objectName: "appFilter"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 100
                     placeholderText: "Find an installed app"
                     accessibleName: "Find an installed app"
-                    onTextChanged: root.query = text
+                    onTextChanged: {
+                        // ListView moves focus to the first new group on model reset.
+                        const typing = activeFocus
+                        root.query = text
+                        if (typing) forceActiveFocus()
+                    }
                 }
                 Shortcut {
                     sequences: [StandardKey.Find]

@@ -47,6 +47,13 @@ TestCase {
         sidebar.search.text = "installed"
         sidebar.search.accepted()
         compare(window.subpage, "apps")
+        // Hub keeps the tree at the normal half-screen width on a tiled desktop.
+        window.width = 949
+        verify(sidebar.visible)
+        window.width = 880
+        verify(sidebar.visible)
+        window.width = 879
+        tryCompare(sidebar, "visible", false)
         window.width = 680
         tryCompare(sidebar, "visible", false)
         window.focusSearch()

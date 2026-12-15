@@ -15,7 +15,7 @@ Window {
 
     readonly property HubTone tone: HubTone {}
     readonly property bool showGloss: nativeBridge.showGloss
-    readonly property bool wide: width >= 950
+    readonly property bool wide: width >= 880
     property bool drawerOpen: false
     onWideChanged: drawerOpen = false
     property string version: ""

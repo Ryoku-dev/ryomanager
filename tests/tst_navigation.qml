@@ -287,6 +287,26 @@ TestCase {
         window.close()
     }
 
+    // Material draws the drive map's tiles as pills. Their name, check and bar start at the
+    // top padding and must stay 8 clear of the end's curve there.
+    function test_driveMapClearsCurve() {
+        const window = createTemporaryObject(app, testCase, {width:1100, height:760})
+        nativeBridge.navigate("storage/drives")
+        const tiles = []
+        const collect = item => {
+            if ("region" in item && "controlCut" in item) tiles.push(item)
+            for (const child of item.children) collect(child)
+        }
+        tryVerify(() => { tiles.length = 0; collect(window.contentItem); return tiles.length === 2 })
+        for (const tile of tiles) {
+            const r = tile.controlCut, t = tile.topPadding
+            const bend = t < r ? r - Math.sqrt(r * r - (r - t) * (r - t)) : 0
+            verify(tile.leftPadding - bend >= 8, tile.accessibleName + ": " + (tile.leftPadding - bend))
+            verify(tile.rightPadding - bend >= 8, tile.accessibleName + ": " + (tile.rightPadding - bend))
+        }
+        window.close()
+    }
+
     function test_resourceSearch() {
         const devices = [{key:"memory", name:"Memory"}, {key:"disk:sda", name:"sda"}]
         compare(Pages.search("memory", devices)[0].key, "performance/memory")

@@ -46,7 +46,12 @@ Flickable {
                 height: labels.implicitHeight + 20
                 topPadding: 10
                 bottomPadding: 10
-                leftPadding: Math.max(sideInset, controlCut * 0.52)
+                // Material draws the tile as a pill: its name, check and bar keep 8 clear of the
+                // end's curve at the padding's height (the desktop's Material components page,
+                // "No text inside a corner's curve")
+                readonly property real bend: controlCut > topPadding
+                    ? controlCut - Math.sqrt(controlCut ** 2 - (controlCut - topPadding) ** 2) : 0
+                leftPadding: Math.max(sideInset, Math.ceil(bend + LithicTokens.space.s2))
                 rightPadding: leftPadding
                 kind: current ? "tonal" : region.kind === "free" ? "line" : "quiet"
                 small: true

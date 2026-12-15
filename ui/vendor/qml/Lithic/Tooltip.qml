@@ -10,6 +10,8 @@ T.ToolTip {
     property bool openAbove: false
     property point placementPosition: Qt.point(0, 0)
     property real slideOffset: 0
+    // the style of the scope the tooltip explains; its slide reads the look from it
+    readonly property var _s: Lithic.styleOf(root.anchorItem)
 
     component TooltipPlane: CutRect {
         fill: Lithic.paint("tooltip")
@@ -134,7 +136,7 @@ T.ToolTip {
             NumberAnimation {
                 target: root
                 property: "slideOffset"
-                from: Lithic.style.look.layer ? 0
+                from: root._s.look.layer ? 0
                     : root.openAbove ? -Lithic.style.size.tooltipTravel : Lithic.style.size.tooltipTravel
                 to: 0
                 duration: Lithic.duration(Lithic.style.motion.tooltipIn)

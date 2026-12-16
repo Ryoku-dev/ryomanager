@@ -15,19 +15,11 @@ var pages = [
     {key:"about", name:"About", gloss:"情報", glyph:"info", view:"AboutPage", terms:"version license updates"}
 ]
 
-// `hue` is the colour a folder's icon wears in Material, an index of Lithic.tonalHues
 var folders = [
-    {name:"System", gloss:"系統", glyph:"computer", hue:1, pages:[0, 1, 3]},
-    {name:"Activity", gloss:"稼働", glyph:"monitoring", hue:5, pages:[2, 4, 5]},
-    {name:"Management", gloss:"管理", glyph:"tune", hue:3, pages:[6, 7, 8, 9]}
+    {name:"System", gloss:"系統", glyph:"computer", pages:[0, 1, 3]},
+    {name:"Activity", gloss:"稼働", glyph:"monitoring", pages:[2, 4, 5]},
+    {name:"Management", gloss:"管理", glyph:"tune", pages:[6, 7, 8, 9]}
 ]
-
-// the hue of the folder holding a page ("storage/drives" counts as storage); About is grey
-function hue(key) {
-    const index = pages.findIndex(page => page.key === String(key).split("/")[0])
-    const folder = folders.find(f => f.pages.includes(index))
-    return folder ? folder.hue : 9
-}
 
 var storage = [{key:"drives", name:"Drives"}, {key:"folders", name:"Folders"}, {key:"apps", name:"Installed apps"}]
 

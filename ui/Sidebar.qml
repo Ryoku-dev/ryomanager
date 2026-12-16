@@ -133,7 +133,6 @@ Rectangle {
                         text: branch.modelData.name
                         gloss: branch.modelData.gloss
                         glyph: branch.modelData.glyph
-                        hue: branch.modelData.hue
                         groupFirst: branch.index === 0
                         groupLast: branch.index === folders.count - 1 && !branch.expanded
                         trailing: String(branch.modelData.pages.length)
@@ -245,7 +244,6 @@ Rectangle {
             required property int index
             text: modelData.name
             glyph: modelData.glyph || "apps"
-            hue: Pages.hue(modelData.group !== undefined ? "processes" : modelData.key)
             groupFirst: index === 0
             groupLast: index === results.count - 1
             trailing: modelData.parentName || ""
@@ -275,7 +273,6 @@ Rectangle {
         width: parent.width - 8 - x
         text: "About"
         glyph: "info"
-        hue: Pages.hue("about")
         trailing: manager.version.split(" ")[0]
         selected: manager.page.key === "about"
         onClicked: manager.navigate("about")

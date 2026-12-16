@@ -109,6 +109,44 @@ TestCase {
         }
         return null
     }
+    function each(item, visit) {
+        visit(item)
+        for (const child of item.children) each(child, visit)
+    }
+    // Material's sidebar badges wear the reader's colours: one circle for every folder, the
+    // open line's in the accent, on 52 rows, as Ryoku Settings draws them
+    function test_materialBadges() {
+        if (Lithic.design !== "material") skip("run with LITHIC_DESIGN=material")
+        const window = createTemporaryObject(app, testCase)
+        nativeBridge.navigate("about")
+        const sidebar = findChild(window.contentItem, "sidebar")
+        const lines = () => {
+            const found = []
+            each(sidebar, row => {
+                if (row.holdsSelection === undefined || row.depth !== 0 || !row.visible) return
+                each(row, badge => {
+                    if (badge.fill === undefined || !badge.visible) return
+                    each(badge, glyph => {
+                        if (glyph.name === row.glyph && glyph.ink !== undefined) found.push({row, badge, glyph})
+                    })
+                })
+            })
+            return found
+        }
+        tryVerify(() => lines().length === Pages.folders.length + 1)
+        for (const {row, badge, glyph} of lines()) {
+            const on = row.selected || row.holdsSelection
+            compare(row.implicitHeight, 54, row.text)
+            compare(badge.width, 36, row.text)
+            compare(badge.cut, 18, row.text + " is a circle")
+            compare(glyph.size, 20, row.text)
+            tryVerify(() => Qt.colorEqual(badge.fill, on ? Lithic.sel : Lithic.container), 1000, row.text + " fill " + badge.fill)
+            verify(Qt.colorEqual(glyph.ink, on ? Lithic.onSel : Lithic.containerInk), row.text + " ink")
+        }
+        compare(lines().filter(line => line.row.selected).length, 1)
+        window.close()
+    }
+
     function test_confirmationAndPrompt() {
         const window = createTemporaryObject(app, testCase)
         window.requestActivate()
@@ -318,12 +356,5 @@ TestCase {
         compare(keys.map(i => Pages.pages[i].key), ["system", "performance", "processes", "history",
                                                     "connections", "files", "services", "startup", "storage", "power"])
         compare(Pages.pages[10].key, "about")
-    }
-    // Material gives each folder its own circle colour; a page or subpage wears its folder's
-    function test_folderHues() {
-        compare(new Set(Pages.folders.map(f => f.hue)).size, Pages.folders.length)
-        compare(Pages.hue("storage/drives"), Pages.folders[2].hue)
-        compare(Pages.hue("connections"), Pages.folders[1].hue)
-        compare(Pages.hue("about"), 9)
     }
 }

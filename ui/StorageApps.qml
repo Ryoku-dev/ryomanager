@@ -8,6 +8,10 @@ ListView {
 
     property var inventory: null
     property var usage: ({})
+    // the sizes the order was built from: while the pointer is over the list the rows show new
+    // sizes but keep their places, and they regroup once it leaves
+    property var orderUsage: ({})
+    onUsageChanged: if (!hold.hovered) orderUsage = usage
     property double cacheBytes: 0
     property double dataBytes: 0
     property string blockedKey: ""
@@ -51,7 +55,7 @@ ListView {
         for (const app of apps) {
             if (source && !(source === "Updates" ? app.update : source === app.source)) continue
             if (needle && ![app.name, app.package, app.summary].join(" ").toLowerCase().includes(needle)) continue
-            const size = total(app)
+            const size = total(app, orderUsage)
             const group = !bySize || size >= 1024 * mib ? 0 : size >= 100 * mib ? 1 : size >= 10 * mib ? 2 : size ? 3 : 4
             groups[group].push({app, size})
         }
@@ -67,8 +71,8 @@ ListView {
         return result
     }
 
-    function total(app) {
-        const use = usage[app.key]
+    function total(app, from = usage) {
+        const use = from[app.key]
         return app.bytes + (use?.data || 0) + (use?.cache || 0)
     }
 
@@ -217,6 +221,10 @@ ListView {
         if (typing) search.forceActiveFocus()
     }
     spacing: LithicTokens.space.s3
+    HoverHandler {
+        id: hold
+        onHoveredChanged: if (!hovered) root.orderUsage = root.usage
+    }
     ScrollRail {
         parent: root
         anchors.right: parent.right
@@ -385,7 +393,7 @@ ListView {
                     StorageAppRow {
                         required property var modelData
                         app: modelData.app
-                        total: modelData.size
+                        total: root.total(modelData.app)
                         host: root
                     }
                 }

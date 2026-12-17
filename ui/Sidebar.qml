@@ -98,7 +98,8 @@ Rectangle {
         anchors.bottom: foot.top
         anchors.bottomMargin: 8
         x: sidebar.engraved ? 2 : 0
-        width: sidebar.width - 8
+        // rows stop short of the scroll rail's grab area, which reaches s2 past the rail
+        width: sidebar.width - (treeRail.visible ? treeRail.implicitWidth + LithicTokens.space.s2 : 8)
         visible: !sidebar.query
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -209,6 +210,7 @@ Rectangle {
         }
     }
     ScrollRail {
+        id: treeRail
         anchors.right: parent.right
         anchors.top: tree.top
         anchors.bottom: tree.bottom

@@ -83,8 +83,9 @@ Item {
             Layout.fillWidth: true
             spacing: LithicTokens.space.s3
             TaskHeading {
-                title: page.scope === "user" ? "User services" : "System services"
-                count: page.rows.length + (page.scope === "system" && page.width > 590 ? " · Read only" : "")
+                // the title says read only at every width; in the count it was dropped below 590
+                title: page.scope === "user" ? "User services" : "System services · Read only"
+                count: String(page.rows.length)
             }
             Toggle { id: failed; text: "Failed only" }
         }

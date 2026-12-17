@@ -126,7 +126,8 @@ Dialog {
         }
         ColumnLayout {
             id: form
-            width: body.width - 12
+            // the scroll rail's grab area reaches s2 past it, so the fields stop short of it
+            width: body.width - rail.implicitWidth - LithicTokens.space.s2
             spacing: 12
             BodyText {
                 text: {
@@ -234,6 +235,6 @@ Dialog {
                 onActiveFocusChanged: if (activeFocus) body.contentY = Math.max(0, body.contentHeight - body.height)
             }
         }
-        ScrollRail { parent: body; anchors.right: parent.right; height: body.height; flickable: body }
+        ScrollRail { id: rail; parent: body; anchors.right: parent.right; height: body.height; flickable: body }
     }
 }

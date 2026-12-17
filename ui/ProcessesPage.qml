@@ -15,8 +15,9 @@ Item {
     property var columns: Table.columns.slice(0, 7).map(c => c.key)
     readonly property var shown: {
         const ordered = Table.columns.filter(c => columns.includes(c.key))
-        if (list.width < 800) {
-            // Put the two busiest counters beside the name in a narrow pane.
+        // Put the two busiest counters beside the name in a narrow page. Measured without the
+        // inspector, so opening it does not shuffle the columns under the pointer.
+        if (page.width - 48 < 800) {
             const priority = ["cpu", "memory"]
             return ordered.filter(c => priority.includes(c.key)).concat(ordered.filter(c => !priority.includes(c.key)))
         }
@@ -384,7 +385,8 @@ Item {
                                 if (!entry) return
                                 list.forceActiveFocus()
                                 page.cursor = entry.id
-                                if (section || (highlighted && !member)) page.expand(entry)
+                                // a group opens by its chevron; a second click on its row only keeps it selected
+                                if (section) page.expand(entry)
                                 if (!section) page.select(group, member)
                             }
                             background: TaskRowPlane {

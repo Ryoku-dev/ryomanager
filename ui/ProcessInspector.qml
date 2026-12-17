@@ -255,7 +255,7 @@ PageView {
             delegate: DataRow {
                 required property int index
                 readonly property var proc: pane.targets[index]
-                width: ListView.view.width - 10
+                width: ListView.view.width - ListView.view.railWidth
                 first: index === 0
                 last: index === pane.targets.length - 1
                 title: proc?.name || ""

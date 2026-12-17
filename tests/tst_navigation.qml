@@ -20,6 +20,8 @@ TestCase {
         property var diskRequest: null
         property bool fullVolume: false
         property var usage: []
+        property bool deferUsage: false
+        property int usageRequest: -1
         readonly property double gib: 1024 * 1024 * 1024
         signal response(int id, string data, string problem)
         signal backendEvent(string name, string data)
@@ -54,7 +56,8 @@ TestCase {
                 }))
                 response(id, JSON.stringify({apps, count:2, total:2048}), "")
             }
-            if (method === "AppData") response(id, JSON.stringify(usage), "")
+            if (method === "AppData" && deferUsage) usageRequest = id
+            else if (method === "AppData") response(id, JSON.stringify(usage), "")
             if (method === "Version") response(id, '"0.6.2"', "")
             if (method === "Plate") response(id, '""', "")
         }
@@ -65,6 +68,7 @@ TestCase {
         nativeBridge.diskRequest = null
         nativeBridge.usage = []
         nativeBridge.actions = []
+        nativeBridge.deferUsage = false
     }
     function test_drawerAndSections() {
         const window = createTemporaryObject(app, testCase)
@@ -237,6 +241,32 @@ TestCase {
         window.close()
     }
 
+    // sizes that arrive while the pointer is over Installed apps show at once, but the rows keep
+    // their places until the pointer leaves, so a Remove button stays with its app
+    function test_installedAppsHoldTheirPlaceWhenSizesArrive() {
+        const window = createTemporaryObject(app, testCase, {width:1380, height:860})
+        tryCompare(window.contentItem, "width", 1380)
+        nativeBridge.deferred = true
+        nativeBridge.deferUsage = true
+        nativeBridge.navigate("storage/apps")
+        nativeBridge.deferred = false
+        const mib = 1048576
+        const apps = ["Big", "Small"].map((name, i) => ({key:"pacman:" + name, package:name, name, source:"pacman",
+                                                          bytes:(200 - 50 * i) * mib, canRemove:true, builtin:false}))
+        nativeBridge.response(nativeBridge.request, JSON.stringify({apps, count:2, total:350 * mib}), "")
+        const list = window.scrollView
+        tryVerify(() => list.itemAtIndex(0) !== null)
+        const first = () => list.itemAtIndex(0).modelData.items[0].app.name
+        compare(first(), "Big")
+        mouseMove(list.itemAtIndex(0), 40, 40)
+        nativeBridge.response(nativeBridge.usageRequest, JSON.stringify([{key:"pacman:Small", cache:0, data:500 * mib}]), "")
+        wait(50)
+        compare(first(), "Big", "the rows reordered under the pointer")
+        mouseMove(window.contentItem, 5, window.height - 5)
+        tryVerify(() => first() === "Small", 2000, "the rows regroup once the pointer leaves")
+        window.close()
+    }
+
     function test_filterKeepsFocus() {
         const window = createTemporaryObject(app, testCase)
         window.requestActivate()
@@ -273,6 +303,71 @@ TestCase {
         compare(window.page.key, "processes", "the press that closed the menu also opened Overview")
         mouseClick(overview)
         tryCompare(window.page, "key", "system")
+        window.close()
+    }
+    // selecting a group keeps the table still: no column moves, and a second click on the row
+    // does not open the group under the pointer (only its chevron does)
+    function test_selectingAGroupKeepsTheTableStill() {
+        const window = createTemporaryObject(app, testCase, {width: 1500})
+        tryCompare(window.contentItem, "width", 1500)
+        const member = {pid: 42, parentPid: 1, name: "editor", cpu: 3, startTime: 1, windows: [], energy: "low"}
+        window.snapshot = {memory: {total: 1e10}, groups: [{key: "editor", name: "Editor", category: "apps", leaderPid: 42, energy: "low",
+                                     windows: [], members: [member, Object.assign({}, member, {pid: 43})]}]}
+        nativeBridge.navigate("processes")
+        const page = findChild(window.contentItem, "stage").item
+        tryVerify(() => page && page.rows.some(r => r.group))
+        const order = page.shown.map(c => c.key)
+        let row = null
+        tryVerify(() => { each(page, item => { if (!row && item.text === "Editor" && item.entry) row = item }); return row }, 3000, "the Editor row")
+        mouseClick(row, row.width / 2, row.height / 2)
+        tryVerify(() => page.inspecting)
+        wait(400) // the inspector opens and the list narrows
+        compare(page.shown.map(c => c.key), order, "opening the inspector moved the columns")
+        mouseClick(row, row.width / 2, row.height / 2)
+        verify(page.inspecting)
+        compare(page.rows.filter(r => r.member).length, 0, "a second click on the row opened the group")
+        window.close()
+    }
+    // Connections rows move with the arrow keys like Processes, and open details follow
+    function test_connectionsArrowKeys() {
+        const window = createTemporaryObject(app, testCase, {width: 1500})
+        tryCompare(window.contentItem, "width", 1500)
+        nativeBridge.navigate("connections")
+        const stage = findChild(window.contentItem, "stage")
+        const page = stage.item
+        const socket = n => ({protocol: "TCP", local: "127.0.0.1:" + n, remote: "10.0.0.1:" + n, state: "Established",
+                              reach: "local network", findings: [], owner: {name: "app" + n, pid: n, startTime: 1}})
+        page.sockets = [socket(1), socket(2), socket(3)]
+        page.loaded = true
+        let first = null
+        tryVerify(() => { each(page, item => { if (!first && item.text === "app1" && item.item) first = item }); return first }, 3000, "the first row")
+        mouseClick(first)
+        compare(page.selected, page.key(page.sockets[0]))
+        keyClick(Qt.Key_Down)
+        compare(page.selected, page.key(page.sockets[1]))
+        keyClick(Qt.Key_End)
+        compare(page.selected, page.key(page.sockets[2]))
+        keyClick(Qt.Key_Home)
+        compare(page.selected, page.key(page.sockets[0]))
+
+        // a long blocked list scrolls; its rows stop short of the scroll rail's grab area
+        page.blocked = Array.from({length: 30}, (_, n) => "10.0.0." + n)
+        let blockedRow = null
+        tryVerify(() => { each(page, item => { if (!blockedRow && item.title === "10.0.0.0") blockedRow = item }); return blockedRow }, 3000)
+        const blockedList = blockedRow.ListView.view
+        tryVerify(() => blockedList.railWidth > 0, 3000, "the blocked list overflows")
+        verify(blockedRow.width + blockedList.railWidth <= blockedList.width, "a blocked row runs under the scroll rail")
+        window.close()
+    }
+    // system services say they are read only even in the narrowest window
+    function test_systemServicesSayReadOnlyWhenNarrow() {
+        const window = createTemporaryObject(app, testCase, {width: 680, height: 540})
+        tryCompare(window.contentItem, "width", 680)
+        nativeBridge.navigate("services")
+        const page = findChild(window.contentItem, "stage").item
+        page.scope = "system"
+        let label = null
+        tryVerify(() => { each(page, item => { if (!label && item.text === "System services · Read only" && item.visible) label = item }); return label }, 3000)
         window.close()
     }
     // a page arrives in its style's way and always settles whole, whatever the style

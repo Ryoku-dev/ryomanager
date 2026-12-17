@@ -211,6 +211,22 @@ Item {
                         hoverEnabled: true
                         text: item?.owner?.name || "Another account’s program"
                         onClicked: page.select(plane.selected ? null : item)
+                        // arrows, Home and End move between rows as on Processes; open details follow
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                row.click()
+                                event.accepted = true
+                                return
+                            }
+                            const last = list.count - 1
+                            const next = {[Qt.Key_Up]: index - 1, [Qt.Key_Down]: index + 1, [Qt.Key_Home]: 0, [Qt.Key_End]: last}[event.key]
+                            if (next === undefined) return
+                            event.accepted = true
+                            const target = Math.max(0, Math.min(last, next))
+                            list.positionViewAtIndex(target, ListView.Contain)
+                            list.itemAtIndex(target)?.forceActiveFocus(Qt.TabFocusReason)
+                            if (page.current) page.select(page.rows[target])
+                        }
                         background: TaskRowPlane {
                             id: plane
                             first: row.index === 0
@@ -223,7 +239,6 @@ Item {
                         contentItem: RowLayout {
                             spacing: LithicTokens.space.s3
                             Glyph {
-                                visible: row.width > 520
                                 Layout.leftMargin: LithicTokens.space.s3
                                 name: row.severity ? "warning" : row.item?.reach === "internet" ? "language"
                                     : row.item?.reach === "open" ? "podcasts" : "lan"
@@ -231,7 +246,6 @@ Item {
                                 size: 20
                             }
                             ColumnLayout {
-                                Layout.leftMargin: row.width > 520 ? 0 : LithicTokens.space.s3
                                 Layout.fillWidth: true
                                 spacing: 3
                                 Label { Layout.fillWidth: true; typeRole: "row"; text: row.text; ink: plane.titleInk }
@@ -282,7 +296,7 @@ Item {
                 delegate: DataRow {
                     required property string modelData
                     required property int index
-                    width: ListView.view.width - 10
+                    width: ListView.view.width - ListView.view.railWidth
                     first: index === 0
                     last: index === page.blocked.length - 1
                     title: modelData

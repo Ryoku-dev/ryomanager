@@ -182,7 +182,11 @@ PageView {
                 first: true
                 title: page.hasBattery ? F.percent(page.battery.batteryPercent) + " · " + (page.battery.batteryStatus || "Battery")
                                        : page.source
-                detail: page.hasBattery
+                // plugged in above the limit, the battery waits rather than charging or draining to it
+                readonly property int limit: page.report?.charge_limit || 100
+                readonly property bool held: page.battery?.source === "ac" && limit < 100 && page.battery?.batteryPercent > limit
+                detail: held ? "Above the " + limit + "% limit, so it charges again once it drops below"
+                    : page.hasBattery
                     ? [page.battery?.batteryPower == null ? "" : page.battery.batteryPower.toFixed(1) + " W draw",
                        page.battery?.timeToEmptySeconds == null ? "" : F.duration(page.battery.timeToEmptySeconds) + " left"]
                        .filter(Boolean).join(" · ") : "No battery reading"

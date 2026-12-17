@@ -1321,8 +1321,12 @@ func parseMiB(s string) *uint64 {
 	return &n
 }
 func readEnergy() EnergyInfo {
+	return readEnergyIn("/sys/class/power_supply")
+}
+
+func readEnergyIn(root string) EnergyInfo {
 	e := EnergyInfo{Source: "unknown", Limits: Availability{}}
-	entries, _ := filepath.Glob("/sys/class/power_supply/BAT*")
+	entries, _ := filepath.Glob(filepath.Join(root, "BAT*"))
 	if len(entries) == 0 {
 		e.Source = "ac"
 		e.Limits["battery"] = "no battery reading is available"
@@ -1330,6 +1334,14 @@ func readEnergy() EnergyInfo {
 	}
 	b := entries[0]
 	e.Source = "battery"
+	// a charger shows as its own supply: a mains adapter or a USB-C port, online while plugged in
+	supplies, _ := filepath.Glob(filepath.Join(root, "*"))
+	for _, s := range supplies {
+		kind := readString(filepath.Join(s, "type"))
+		if (kind == "Mains" || strings.HasPrefix(kind, "USB")) && readString(filepath.Join(s, "online")) == "1" {
+			e.Source = "ac"
+		}
+	}
 	e.BatteryPercent = f64ptrIf(float64(readInt(filepath.Join(b, "capacity"))))
 	e.BatteryStatus = readStringPtr(filepath.Join(b, "status"))
 	now := float64(readUint(filepath.Join(b, "energy_now"))) / 1e6

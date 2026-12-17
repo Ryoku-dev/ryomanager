@@ -13,8 +13,9 @@ Item {
         anchors.fill: parent
         Accessible.name: choice.Accessible.name
         Binding on currentIndex { value: choice.currentIndex }
+        // the option already shown is no new choice: Processes would scroll back to the top
         onActivated: index => {
-            choice.selected(index)
+            if (index !== choice.currentIndex) choice.selected(index)
             currentIndex = choice.currentIndex
         }
     }

@@ -254,6 +254,18 @@ TestCase {
         verify(field.activeFocus)
         window.close()
     }
+    // a page arrives in its style's way and always settles whole, whatever the style
+    function test_pageArrivalSettles() {
+        const window = createTemporaryObject(app, testCase)
+        const stage = findChild(window.contentItem, "stage")
+        for (const page of ["processes", "history", "power"]) {
+            nativeBridge.navigate(page)
+            tryCompare(stage, "opacity", 1, 2000)
+            tryCompare(stage, "scale", 1)
+            tryCompare(stage.transform[0], "y", 0)
+        }
+        window.close()
+    }
     Component {
         id: tip
         Tooltip { text: "Private memory"; delay: 0 }

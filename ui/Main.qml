@@ -213,11 +213,48 @@ Window {
         }
         Loader {
             id: stage
+            objectName: "stage"
             enabled: !manager.drawerOpen
             y: pageHeading.visible ? pageHeading.y + pageHeading.height + 4 : masthead.height
             width: parent.width
             height: parent.height - y - 8
             onStatusChanged: if (status === Loader.Error) manager.notify("Could not load " + manager.page.name)
+            onLoaded: arrival.play()
+            transform: Translate { id: stageShift }
+            transformOrigin: Item.Top
+        }
+        // A page arrives in its style's own way (the desktop's motion pages): Lithic fades in
+        // over 240 and settles from 14 below over 300, Material fades through from 0.92 over
+        // 210, Fluent rises from 140 below over 300 on its settle curve, Adwaita changes at once.
+        // Only the stage moves; the sidebar and the frame stay still. Reduced motion skips it.
+        ParallelAnimation {
+            id: arrival
+            readonly property string style: Lithic.style.id
+            readonly property int span: Lithic.duration(style === "material" ? 210 : style === "fluent" ? 300 : 240)
+            function play() {
+                stop()
+                if (Lithic.reduceMotion || style === "adwaita") return
+                stage.opacity = 0
+                stageShift.y = style === "lithic" ? 14 : style === "fluent" ? 140 : 0
+                stage.scale = style === "material" ? 0.92 : 1
+                start()
+            }
+            onStopped: { stage.opacity = 1; stageShift.y = 0; stage.scale = 1 }
+            NumberAnimation {
+                target: stage; property: "opacity"; to: 1; duration: arrival.span
+                easing.type: arrival.style === "material" ? Easing.Linear : Easing.OutCubic
+            }
+            // Fluent's settle curve, 0.1, 0.9, 0.2, 1; Lithic's page move is the Hub's OutCubic
+            NumberAnimation {
+                target: stageShift; property: "y"; to: 0; duration: Lithic.duration(300)
+                easing.type: arrival.style === "fluent" ? Easing.BezierSpline : Easing.OutCubic
+                easing.bezierCurve: [0.1, 0.9, 0.2, 1, 1, 1]
+            }
+            NumberAnimation {
+                target: stage; property: "scale"; to: 1; duration: arrival.span
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Lithic.curve
+            }
         }
     }
 

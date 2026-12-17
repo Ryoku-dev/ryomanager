@@ -8,6 +8,8 @@ RowPlane {
     readonly property bool engraved: Lithic.style.look.engraved
     readonly property color titleInk: selected && engraved ? Lithic.containerInk : ink
     readonly property color detailInk: selected ? titleInk : Lithic.fg2
+    // as a button's background it ripples from the press in the styles that ripple
+    pressSource: parent && parent.down !== undefined && parent.pressX !== undefined ? parent : null
 
     Binding on fill {
         when: plane.engraved && plane.selected

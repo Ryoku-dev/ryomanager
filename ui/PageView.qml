@@ -36,6 +36,14 @@ Flickable {
         width: Math.max(1, view.width - 48)
         spacing: Lithic.style.size.slabTitleGap
     }
+    // the first groups rise in turn as the page opens, once and never on scroll (Lithic's and
+    // Material's own reveal); Adwaita and Fluent bring a page in whole
+    Component { id: riser; Reveal {} }
+    Component.onCompleted: Qt.callLater(() => {
+        if (Lithic.style.id !== "lithic" && Lithic.style.id !== "material") return
+        const groups = Array.from(form.children).filter(item => item.visible).slice(0, 5)
+        groups.forEach((item, order) => riser.createObject(view, {item, order}).play())
+    })
     ScrollRail {
         parent: view
         anchors.right: parent.right

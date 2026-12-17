@@ -112,6 +112,7 @@ Item {
                 id: list
                 anchors.fill: parent
                 model: page.owners
+                loading: !page.searched
                 emptyMessage: page.searched ? "No visible process has this path open." : "Checking processes…"
                 delegate: SettingRow {
                     required property var modelData

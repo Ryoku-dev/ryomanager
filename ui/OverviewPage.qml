@@ -140,10 +140,10 @@ PageView {
     Panel {
         spacingInside: Lithic.style.size.settingsRowGap
         HoverHandler { onHoveredChanged: overview.heldBusiest = hovered ? overview.ranked : null }
-        BodyText {
-            visible: !overview.busiest.length
+        Waiting {
+            Layout.fillWidth: true
+            active: !overview.busiest.length
             text: "Reading processes…"
-            muted: true
         }
         Repeater {
             model: overview.busiest.length

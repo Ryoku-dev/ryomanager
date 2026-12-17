@@ -200,6 +200,7 @@ Item {
                     id: list
                     anchors.fill: parent
                     model: page.rows.length
+                    loading: !page.loaded
                     emptyMessage: page.loaded ? "No matching connections." : "Reading connections…"
                     delegate: QQ.AbstractButton {
                         id: row

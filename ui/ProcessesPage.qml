@@ -356,6 +356,7 @@ Item {
                         keyNavigationEnabled: false
                         Keys.onPressed: event => page.navigate(event)
                         model: page.rows.length
+                        loading: !manager.snapshot
                         emptyMessage: manager.snapshot ? "No matching processes." : "Reading processes…"
                         flickableDirection: Flickable.AutoFlickDirection
                         contentWidth: Math.max(width, page.nameWidth + page.metricsWidth + railWidth)

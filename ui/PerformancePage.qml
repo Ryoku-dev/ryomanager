@@ -18,7 +18,7 @@ PageView {
     property int cpuMode: 0
     readonly property var icons: new Map()
 
-    BodyText { visible: !page.snapshot; muted: true; text: "Reading hardware counters…" }
+    Waiting { Layout.fillWidth: true; active: !page.snapshot; text: "Reading hardware counters…" }
     readonly property int visibleSections: 2 + (display?.fields.length ? 1 : 0) + (display?.rowTitle ? 1 : 0)
     readonly property string resourceName: selected?.label || ""
     onResourceNameChanged: contentY = 0

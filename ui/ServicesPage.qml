@@ -97,6 +97,7 @@ Item {
                 id: list
                 anchors.fill: parent
                 model: page.rows
+                loading: page.busy
                 emptyMessage: page.busy ? "Reading services…" : "No matching services."
                 delegate: TaskRowPlane {
                     id: row

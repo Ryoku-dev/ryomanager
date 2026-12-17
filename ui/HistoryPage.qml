@@ -232,9 +232,11 @@ PageView {
                 page.extra = ""
                 page.contentY = 0
             }
+            Waiting { Layout.fillWidth: true; active: !days.report && !days.errorMessage; text: "Reading the system journal…" }
             BodyText {
+                visible: !!days.report || !!days.errorMessage
                 muted: true
-                text: days.errorMessage || (!days.report ? "Reading the system journal…"
+                text: days.errorMessage || (!days.report ? ""
                     : !days.report.days.length ? "No daily activity is available in the system journal."
                     : "Hours awake, excluding sleep · Journal since " + days.report.since + " · " + days.report.boots
                         + " boots. Choose a day to inspect its readings.")
@@ -417,10 +419,11 @@ PageView {
                 }
             }
         }
+        Waiting { Layout.fillWidth: true; active: !page.tasks.length && !page.frame && !page.frameError; text: "Reading sample…" }
         BodyText {
-            visible: !page.tasks.length
+            visible: !page.tasks.length && (!!page.frame || !!page.frameError)
             muted: true
-            text: page.frame ? "No saved processes for this time." : page.frameError || "Reading sample…"
+            text: page.frame ? "No saved processes for this time." : page.frameError
         }
     }
     SectionTitle { id: eventHeading; text: "Events"; index: 3; total: page.visibleSections; visible: !!page.points.length }

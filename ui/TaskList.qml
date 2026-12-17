@@ -6,6 +6,8 @@ import Lithic
 ListView {
     id: list
     property string emptyMessage: ""
+    // while the first read runs the empty list waits visibly instead of saying so in words
+    property bool loading: false
     // the rail's grab area reaches s2 past its edge, so the rows stop short of it
     readonly property real railWidth: rail.visible ? rail.implicitWidth + LithicTokens.space.s2 : 0
     clip: true
@@ -16,11 +18,17 @@ ListView {
     Label {
         anchors.centerIn: parent
         width: parent.width
-        visible: list.count === 0
+        visible: list.count === 0 && !list.loading
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         text: list.emptyMessage
         inkRole: "fg2"
+    }
+    Waiting {
+        anchors.centerIn: parent
+        width: parent.width
+        active: list.loading && list.count === 0
+        text: list.emptyMessage
     }
     ScrollRail {
         id: rail

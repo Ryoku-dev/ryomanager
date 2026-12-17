@@ -409,12 +409,15 @@ type capabilities struct {
 	check  map[string]bool
 }
 
+// The file systems RyoManager offers. The package depends on each one's tools.
+var diskFilesystems = []string{"ext4", "btrfs", "ntfs", "exfat", "vfat", "xfs", "f2fs", "ext3", "ext2"}
+
 // What the installed tools can do does not change while the app is open.
 func (c *capabilities) read(conn *dbus.Conn) {
 	c.once.Do(func() {
 		c.resize, c.check = map[string]resizeRule{}, map[string]bool{}
 		manager := conn.Object(udName, udRoot+"/Manager")
-		for _, fs := range []string{"ext4", "btrfs", "ntfs", "exfat", "vfat", "xfs", "f2fs", "ext3", "ext2"} {
+		for _, fs := range diskFilesystems {
 			var can struct {
 				OK   bool
 				Tool string

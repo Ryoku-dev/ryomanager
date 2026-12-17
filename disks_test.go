@@ -239,3 +239,29 @@ func TestDiskChanges(t *testing.T) {
 	}
 	must(DiskChange{Action: "eject"}, Region{})
 }
+
+// An optional dependency never installs: resize asked people for ntfsresize.
+func TestPackageDependsOnDiskTools(t *testing.T) {
+	pkgbuild, err := os.ReadFile("packaging/arch/PKGBUILD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(pkgbuild)
+	start := strings.Index(text, "\ndepends=(")
+	depends := text[start : start+strings.Index(text[start:], ")")]
+	tools := map[string]string{"ext4": "e2fsprogs", "ext3": "e2fsprogs", "ext2": "e2fsprogs", "btrfs": "btrfs-progs", "ntfs": "ntfsprogs", "exfat": "exfatprogs", "vfat": "dosfstools", "xfs": "xfsprogs", "f2fs": "f2fs-tools"}
+	for _, fs := range diskFilesystems {
+		pkg, ok := tools[fs]
+		if !ok {
+			t.Fatalf("no package named for %s", fs)
+		}
+		if !strings.Contains(depends, "'"+pkg+"'") {
+			t.Errorf("%s needs %s in depends", fs, pkg)
+		}
+	}
+	for _, pkg := range []string{"udisks2", "ntfs-3g", "parted", "iproute2", "nftables"} {
+		if !strings.Contains(depends, "'"+pkg+"'") {
+			t.Errorf("%s missing from depends", pkg)
+		}
+	}
+}

@@ -6,13 +6,13 @@ pkgdesc="System manager for Ryoku"
 arch=('x86_64')
 url="https://github.com/Ryoku-dev/ryomanager"
 license=('GPL-3.0-only')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'hicolor-icon-theme')
-optdepends=('udisks2: create, resize and format volumes'
-            'ntfs-3g: Windows volumes'
-            'exfatprogs: volumes for any computer'
-            'dosfstools: volumes for older devices'
-            'iproute2: cut a connection'
-            'nftables: block an address')
+# Drive changes run through UDisks, which calls each file system's own tools.
+# An optional dependency never installs, so the app asked people to install
+# ntfsresize (in ntfsprogs since ntfs-3g split) before it could resize Windows.
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'hicolor-icon-theme'
+         'udisks2' 'e2fsprogs' 'btrfs-progs' 'ntfs-3g' 'ntfsprogs'
+         'exfatprogs' 'dosfstools' 'xfsprogs' 'f2fs-tools' 'parted'
+         'iproute2' 'nftables')
 makedepends=('go' 'pkgconf')
 options=('!debug')
 source=("ryomanager-$pkgver.tar.gz")

@@ -48,4 +48,10 @@ TestCase {
         b.swap = 100
         compare(Table.value({group: app}, "swap"), 100)
     }
+    // rows held under the pointer keep their order; a new row stays beside the one it followed
+    function test_holdOrderKeepsRowsStill() {
+        const rows = [{id: "c"}, {id: "new"}, {id: "a"}, {id: "b"}]
+        compare(Table.holdOrder(rows, ["a", "b", "c"]).map(r => r.id), ["a", "b", "c", "new"])
+        compare(Table.holdOrder([{id: "b"}, {id: "a"}], ["a", "b"]).map(r => r.id), ["a", "b"])
+    }
 }

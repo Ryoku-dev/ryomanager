@@ -430,6 +430,7 @@ PageView {
         spacingInside: LithicTokens.space.s2
         Field { id: filter; placeholderText: "Search recent events" }
         ListView {
+            id: eventList
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(contentHeight, 370)
             visible: count > 0
@@ -437,9 +438,11 @@ PageView {
             spacing: Lithic.style.look.engraved ? 0 : Lithic.style.size.settingsRowGap
             model: page.events.length
             reuseItems: true
+            // declared in the list it went into its moving content, where it found no flickable
             ScrollRail {
+                parent: eventList
                 anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
-                flickable: parent
+                flickable: eventList
             }
             delegate: DataRow {
                 required property int index

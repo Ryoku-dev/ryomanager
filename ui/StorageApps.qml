@@ -210,7 +210,10 @@ ListView {
         // background size measurements arrive in the middle of typing.
         const search = headerItem?.search
         const typing = search?.activeFocus
+        // a new model also sent the list back to the top when the sizes arrived or an app went
+        const y = contentY
         model = groups
+        contentY = y
         if (typing) search.forceActiveFocus()
     }
     spacing: LithicTokens.space.s3

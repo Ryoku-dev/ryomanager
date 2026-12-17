@@ -13,6 +13,8 @@ PageView {
     readonly property var outline: devices.map(device => ({key: device.id, name: device.label}))
     readonly property var selected: devices.find(r => r.id === manager.subpage) || devices[0]
     readonly property var display: selected ? P.describe(snapshot, manager.samples, selected, cpuMode) : null
+    property var heldLeaders: null
+    readonly property var leaders: heldLeaders || display?.leaders || []
     property int cpuMode: 0
     readonly property var icons: new Map()
 
@@ -209,13 +211,15 @@ PageView {
     Panel {
         visible: !!page.display
         rows: true
+        // held while the pointer is over the list, so a row does not swap places under a click
+        HoverHandler { onHoveredChanged: page.heldLeaders = hovered ? page.display?.leaders || null : null }
         Repeater {
-            model: page.display?.leaders.length || 0
+            model: page.leaders.length
             DataRow {
                 required property int index
-                readonly property var leader: page.display?.leaders[index]
+                readonly property var leader: page.leaders[index]
                 first: index === 0
-                last: index === (page.display?.leaders.length ?? 0) - 1
+                last: index === page.leaders.length - 1
                 title: leader?.group.name || ""
                 detail: leader?.group.subtitle || ""
                 value: leader?.value || ""

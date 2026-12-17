@@ -324,9 +324,9 @@ Window {
         id: notice
         readonly property bool snackbar: Lithic.style.id === "material"
         anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: pane.horizontalCenter
         anchors.bottomMargin: snackbar ? 12 : 22
-        width: Math.min(manager.width - 48, 540)
+        width: Math.min(pane.width - 48, 540)
         fill: snackbar ? Lithic.paint("snackbar") : Lithic.stone4
         inset: snackbar ? Lithic.style.size.placardInset : Lithic.style.size.slabInset
         Binding on cut { when: notice.snackbar; value: Lithic.style.corner.snackbar }
@@ -343,6 +343,7 @@ Window {
             ink: notice.snackbar ? Lithic.paint("snackbarInk") : Lithic.fg
         }
         Timer { id: toastTimer; interval: 5500 }
-        TapHandler { onTapped: toastTimer.stop() }
+        // takes the tap itself: a passive tap also pressed the row or button under the notice
+        TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: toastTimer.stop() }
     }
 }

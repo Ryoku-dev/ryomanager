@@ -6,7 +6,8 @@ import Lithic
 ListView {
     id: list
     property string emptyMessage: ""
-    readonly property real railWidth: rail.visible ? rail.implicitWidth + LithicTokens.space.s1 : 0
+    // the rail's grab area reaches s2 past its edge, so the rows stop short of it
+    readonly property real railWidth: rail.visible ? rail.implicitWidth + LithicTokens.space.s2 : 0
     clip: true
     reuseItems: true
     boundsBehavior: Flickable.StopAtBounds

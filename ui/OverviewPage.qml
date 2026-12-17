@@ -11,7 +11,10 @@ PageView {
     readonly property var gpu: live?.gpus?.[0]
     readonly property var network: live?.networks?.find(n => P.online(n) && !P.virtual(n))
     readonly property var icons: new Map()
-    readonly property var busiest: (live?.groups || []).slice().sort((a, b) => b.cpu - a.cpu || b.memory - a.memory).slice(0, 5)
+    readonly property var ranked: (live?.groups || []).slice().sort((a, b) => b.cpu - a.cpu || b.memory - a.memory).slice(0, 5)
+    // held while the pointer is over the list, so a row does not swap places under a click
+    property var heldBusiest: null
+    readonly property var busiest: heldBusiest || ranked
     sectionItems: [{name: usageHeading.text, item: usageHeading}, {name: tasks.text, item: tasks}]
 
     PageHeader {
@@ -50,6 +53,7 @@ PageView {
                 anchors.fill: parent
                 anchors.margins: -meter.padding
                 part: "card"
+                pressSource: meter
                 fill: meter.down ? manager.tone.press : manager.tone.hover
                 opacity: meter.hovered || meter.visualFocus ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: manager.tone.quick } }
@@ -135,6 +139,7 @@ PageView {
     SectionTitle { id: tasks; text: "Highest CPU usage"; index: 2; total: 2 }
     Panel {
         spacingInside: Lithic.style.size.settingsRowGap
+        HoverHandler { onHoveredChanged: overview.heldBusiest = hovered ? overview.ranked : null }
         BodyText {
             visible: !overview.busiest.length
             text: "Reading processes…"

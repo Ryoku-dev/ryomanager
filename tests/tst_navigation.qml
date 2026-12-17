@@ -254,6 +254,27 @@ TestCase {
         verify(field.activeFocus)
         window.close()
     }
+    // closing the Columns menu by pressing elsewhere used to press what lay under it too
+    function test_columnsMenuTakesTheOutsidePress() {
+        const window = createTemporaryObject(app, testCase)
+        tryCompare(window.contentItem, "width", window.width)
+        nativeBridge.navigate("processes")
+        const columns = button(window.contentItem, "Columns")
+        verify(columns)
+        mouseClick(columns)
+        const picker = Array.from(columns.resources).find(o => o.objectName === "columnPicker")
+        verify(picker)
+        tryCompare(picker, "opened", true)
+        let overview = null
+        each(findChild(window.contentItem, "sidebar"), item => { if (!overview && item.text === "Overview" && item.clicked) overview = item })
+        verify(overview, "the sidebar's Overview row")
+        mouseClick(overview)
+        tryCompare(picker, "visible", false)
+        compare(window.page.key, "processes", "the press that closed the menu also opened Overview")
+        mouseClick(overview)
+        tryCompare(window.page, "key", "system")
+        window.close()
+    }
     // a page arrives in its style's way and always settles whole, whatever the style
     function test_pageArrivalSettles() {
         const window = createTemporaryObject(app, testCase)

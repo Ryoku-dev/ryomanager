@@ -41,7 +41,9 @@ Item {
     readonly property var groups: manager.snapshot?.groups || []
     readonly property string query: filter.text.trim().toLowerCase()
     readonly property var projection: Table.project(groups, view, query, sortKey, descending, expanded, collapsed)
-    readonly property var rows: projection.rows
+    // while the pointer is over the table its rows stay put; the values still update
+    property var heldIds: []
+    readonly property var rows: heldIds.length ? Table.holdOrder(projection.rows, heldIds) : projection.rows
     property string selection: ""
     readonly property var selected: {
         if (!selection) return null
@@ -251,49 +253,54 @@ Item {
                     text: "Columns"
                     kind: "quiet"
                     glyph: workspace.width < 560 ? "" : "view_column"
-                    onClicked: picker.open()
-                    QQ.Popup {
+                    onClicked: picker.toggle()
+                    // the library's popover opens in each style's own way, and a press outside
+                    // only closes it: the plain popup it replaces let that press reach the table
+                    Popover {
                         id: picker
-                        x: choose.width - width
-                        y: choose.height + 4
-                        width: Math.min(360, page.width - 40)
-                        height: Math.min(page.height - 110, options.implicitHeight + 32)
-                        focus: true
-                        padding: 16
+                        objectName: "columnPicker"
+                        anchorItem: choose
+                        toggleItem: choose
+                        opener: choose
+                        dismissOnly: true
                         // the round designs float it as a menu, on its own tone with a shadow;
                         // Lithic keeps the paper and its edge
-                        background: CutRect {
+                        CutRect {
+                            implicitWidth: Math.min(360, page.width - 40)
+                            implicitHeight: options.implicitHeight + 32
                             part: "popover"
                             fill: manager.tone.engraved ? Lithic.stone2 : Lithic.paint("menu")
                             strokeColor: manager.tone.engraved ? Lithic.edge : Lithic.paint("menuStroke")
                             strokeWidth: 1
                             shadow: manager.tone.engraved ? "" : "menu"
-                        }
-                        contentItem: Flickable {
-                            id: optionScroll
-                            clip: true
-                            contentHeight: options.implicitHeight
-                            boundsBehavior: Flickable.StopAtBounds
-                            GridLayout {
-                                id: options
-                                columns: 2
-                                rowSpacing: 10
-                                columnSpacing: 12
-                                width: parent.width
-                                Repeater {
-                                    model: Table.columns
-                                    delegate: Toggle {
-                                        required property var modelData
-                                        text: modelData.label
-                                        checked: page.columns.includes(modelData.key)
-                                        onToggled: page.columns = page.toggle(page.columns, modelData.key)
+                            Flickable {
+                                id: optionScroll
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                clip: true
+                                contentHeight: options.implicitHeight
+                                boundsBehavior: Flickable.StopAtBounds
+                                GridLayout {
+                                    id: options
+                                    columns: 2
+                                    rowSpacing: 10
+                                    columnSpacing: 12
+                                    width: parent.width
+                                    Repeater {
+                                        model: Table.columns
+                                        delegate: Toggle {
+                                            required property var modelData
+                                            text: modelData.label
+                                            checked: page.columns.includes(modelData.key)
+                                            onToggled: page.columns = page.toggle(page.columns, modelData.key)
+                                        }
                                     }
                                 }
-                            }
-                            ScrollRail {
-                                parent: optionScroll
-                                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                                flickable: optionScroll
+                                ScrollRail {
+                                    parent: optionScroll
+                                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                                    flickable: optionScroll
+                                }
                             }
                         }
                     }
@@ -351,7 +358,14 @@ Item {
                         emptyMessage: manager.snapshot ? "No matching processes." : "Reading processes…"
                         flickableDirection: Flickable.AutoFlickDirection
                         contentWidth: Math.max(width, page.nameWidth + page.metricsWidth + railWidth)
-                        QQ.ScrollBar.horizontal: QQ.ScrollBar {}
+                        // only when the columns overflow: always there, the bar took the clicks on
+                        // the bottom of the last row even with nothing to scroll
+                        QQ.ScrollBar.horizontal: QQ.ScrollBar {
+                            policy: list.contentWidth > list.width ? QQ.ScrollBar.AsNeeded : QQ.ScrollBar.AlwaysOff
+                        }
+                        HoverHandler {
+                            onHoveredChanged: page.heldIds = hovered ? page.projection.rows.map(r => r.id) : []
+                        }
                         delegate: QQ.AbstractButton {
                             id: row
                             required property int index

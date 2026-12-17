@@ -189,3 +189,18 @@ function project(groups, view, query, key, descending, expanded, collapsed) {
     }
     return {rows, count: matched.length}
 }
+
+// Rows keep the places they had when the pointer came over the list: the list sorts again every
+// sample, and a process moving under the pointer took the click meant for another. A row seen
+// before keeps its place; a new one follows the row it comes after.
+function holdOrder(rows, ids) {
+    const place = new Map(ids.map((id, i) => [id, i]))
+    let last = -1
+    const keyed = rows.map((row, i) => {
+        const known = place.get(row.id)
+        if (known !== undefined) last = known
+        return {row, i, key: known !== undefined ? known : last + 0.5}
+    })
+    keyed.sort((a, b) => a.key - b.key || a.i - b.i)
+    return keyed.map(k => k.row)
+}

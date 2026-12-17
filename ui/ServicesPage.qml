@@ -31,7 +31,10 @@ Item {
         manager.confirm(action + " service?", action + " " + unit
             + " for this account. Apps depending on it may be interrupted.", () => {
                 busy = true
-                manager.call("ManageService", [unit, action.toLowerCase()], () => refresh("user"), fail)
+                manager.call("ManageService", [unit, action.toLowerCase()], () => {
+                    manager.notify(unit + ({Start: " started.", Stop: " stopped.", Restart: " restarted."}[action] || "."))
+                    refresh("user")
+                }, fail)
             })
     }
 

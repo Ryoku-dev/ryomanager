@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"os/exec"
 	"testing"
 )
 
@@ -28,5 +30,24 @@ func TestNativeCalls(t *testing.T) {
 	}
 	if _, err := invokeUI(methods, "shutdown", "[]"); err == nil {
 		t.Fatal("accepted unlisted method")
+	}
+}
+
+// The window showed a tool's failure word for word: "could not open Ryoku Settings: exit status 1".
+func TestReadableErrors(t *testing.T) {
+	exit := exec.Command("false").Run()
+	missingRun := exec.Command("ryoku-no-such-program").Run()
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("the power service could not change the profile: %w", exit), "The power service could not change the profile"},
+		{fmt.Errorf("could not open Ryoku Settings: %w", missingRun), "Could not open Ryoku Settings"},
+		{errors.New("that process has exited"), "That process has exited"},
+		{exit, "That did not work. Try again"},
+	} {
+		if got := readable(c.err); got != c.want {
+			t.Errorf("readable(%q) = %q, want %q", c.err, got, c.want)
+		}
 	}
 }

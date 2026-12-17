@@ -1,5 +1,13 @@
 package main
 
+import (
+	"errors"
+	"os/exec"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
 type Availability map[string]string
 
 type WindowRef struct {
@@ -252,4 +260,26 @@ type Snapshot struct {
 	Groups        []ProcessGroup `json:"groups"`
 	System        SystemInfo     `json:"system"`
 	Limits        Availability   `json:"limits"`
+}
+
+// What the window shows of an error: the sentence written for the reader, without the tool's
+// own failure behind it ("exit status 1", a missing program's path), from a capital letter.
+func readable(err error) string {
+	text := err.Error()
+	var exit *exec.ExitError
+	var missing *exec.Error
+	var cause error
+	if errors.As(err, &exit) {
+		cause = exit
+	} else if errors.As(err, &missing) {
+		cause = missing
+	}
+	if cause != nil {
+		if text == cause.Error() {
+			text = "that did not work. Try again"
+		}
+		text = strings.TrimSuffix(text, ": "+cause.Error())
+	}
+	first, size := utf8.DecodeRuneInString(text)
+	return string(unicode.ToUpper(first)) + text[size:]
 }

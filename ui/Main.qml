@@ -60,6 +60,7 @@ Window {
     onIntervalChanged: refresh()
     onVisibilityChanged: if (manager.visibility !== Window.Minimized && manager.snapshot) manager.refresh()
     property bool collecting: false
+    property string readingError: ""
     property int serial: 0
     property int generation: 0
     readonly property var pending: new Map()
@@ -127,10 +128,13 @@ Window {
                 targetPid = pendingInspection.pid
             }
             pendingInspection = null
+            readingError = ""
         }, error => {
             collecting = false
             pendingInspection = null
-            notify(error)
+            // a reading that keeps failing says so once, not every second
+            if (error !== readingError) notify(error)
+            readingError = error
         })
     }
 

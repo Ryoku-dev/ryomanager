@@ -60,7 +60,7 @@ func goCall(id C.int, method, args *C.char) {
 		data, err := invokeUI(window.methods, name, input)
 		var message string
 		if err != nil {
-			message = err.Error()
+			message = readable(err)
 		}
 		withStrings(string(data), message, func(body, problem *C.char) {
 			C.postReply(id, body, problem)

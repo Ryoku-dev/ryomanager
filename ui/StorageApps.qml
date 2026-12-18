@@ -206,9 +206,7 @@ ListView {
     }
 
     clip: true
-    // recycled delegates keep a stale input area, so the hover plane lit up a
-    // row away from the pointer; the inventory is small enough to keep fresh
-    reuseItems: false
+    reuseItems: true
     boundsBehavior: Flickable.StopAtBounds
     readonly property var groups: sections()
     onGroupsChanged: {
@@ -244,9 +242,10 @@ ListView {
 
     header: ColumnLayout {
         id: head
-        // The software scene graph can leave cut controls over the page title
-        // while ListView repositions the growing header after inventory arrives.
-        layer.enabled: true
+        // No layer here: a layered header under the software scene graph maps
+        // its controls' input away from where they draw, so the tabs and search
+        // lit up offset from the cursor. The brief overlap while the header
+        // grows is cosmetic; a mis-aimed hover is not.
         x: (root.width - width) / 2
         width: root.columnWidth
         spacing: LithicTokens.space.s3

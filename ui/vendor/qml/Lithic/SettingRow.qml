@@ -38,13 +38,10 @@ T.AbstractButton {
     readonly property real _bleed: _ruled || !_slab ? 0 : _slab.rowGroup ? _slab.inset : LithicTokens.space.s2
     // the plane reaches past the row's sides (into a row group's inset, or Lithic's hover margin),
     // so that strip takes the press too: it lit up and did nothing
-    readonly property real _reach: _ruled ? LithicTokens.space.s2 : _bleed
-    containmentMask: QtObject {
-        function contains(point: point): bool {
-            return point.x >= -root._reach && point.x < root.width + root._reach
-                && point.y >= 0 && point.y < root.height;
-        }
-    }
+    // A HoverHandler maps the pointer through the list's own transforms; the
+    // AbstractButton's containment mask lit a row away from the cursor under a
+    // scrolling header, so the hover plane reads this handler instead.
+    HoverHandler { id: rowHover; enabled: root._available }
     readonly property real _side: _ruled || _slab ? 0 : root._s.size.rowInset
     readonly property real _foot: _ruled ? 0 : root._s.size.rowPadding
     property color plane: Lithic.slab
@@ -56,7 +53,7 @@ T.AbstractButton {
 
     readonly property bool _available: unavailable.length === 0
     readonly property real _gap: first ? 0 : _slab && _heads && !_ruled ? LithicTokens.space.s3 : root._s.size.settingsRowGap
-    readonly property bool _hoverActive: (activatable || stacked) && _available && (hovered || previewState === "hover")
+    readonly property bool _hoverActive: (activatable || stacked) && _available && (rowHover.hovered || previewState === "hover")
     readonly property bool _pressActive: activatable && _available && (down || previewState === "pressed")
     // A stacked group's keyboard ring encloses its child controls too.
     readonly property bool _focusActive: (focusPolicy !== Qt.NoFocus && (visualFocus || previewState === "focus"))
@@ -73,7 +70,7 @@ T.AbstractButton {
         }
         return false;
     }
-    readonly property bool _resetShown: hovered || _focusWithin
+    readonly property bool _resetShown: rowHover.hovered || _focusWithin
                                         || previewState === "hover" || previewState === "focus"
     readonly property real _resetSlot: changed ? root._s.size.iconPlaqueSmall + LithicTokens.space.s2 : 0
     readonly property real _textWidth: Math.max(0, width - _side * 2 - (stacked ? 0
@@ -90,7 +87,7 @@ T.AbstractButton {
     readonly property color _hoverFill: Lithic.alpha(Lithic.fg, Lithic.style.alpha.hoverPlane)
     property real _spot: 0
 
-    hoverEnabled: true
+    hoverEnabled: false
     focusPolicy: activatable ? Qt.StrongFocus : Qt.NoFocus
     implicitWidth: root._s.size.settingsMediumMax
     implicitHeight: _gap + _boxHeight

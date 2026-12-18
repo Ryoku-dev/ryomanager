@@ -206,7 +206,9 @@ ListView {
     }
 
     clip: true
-    reuseItems: true
+    // recycled delegates keep a stale input area, so the hover plane lit up a
+    // row away from the pointer; the inventory is small enough to keep fresh
+    reuseItems: false
     boundsBehavior: Flickable.StopAtBounds
     readonly property var groups: sections()
     onGroupsChanged: {

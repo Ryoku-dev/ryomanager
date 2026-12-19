@@ -118,10 +118,9 @@ extern "C" int runQt(char *initialPage) {
         }
     }
 
-    // This UI only needs 2D painting. Avoid opening an EGL display at all
-    // unless the user requested a particular Qt rendering backend.
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND") && qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND"))
-        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    // Do not force the software renderer: its Shape path paints unclipped
+    // over the page header once a row scrolls out of a clipped Flickable
+    // (issue #8). QT_QUICK_BACKEND=software remains the opt-in.
 
     QFileSystemWatcher watcher;
     QTimer debounce;

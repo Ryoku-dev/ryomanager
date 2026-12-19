@@ -66,9 +66,9 @@ The matching Ryoku command catalog lists these commands in **Super+K**. Ryoni di
 ## Rendering
 
 The interface uses Qt Quick and Ryoku’s Lithic components in the same process as the Go backend.
-Qt paints the window in software by default, so the app can start without an EGL display.
-Use `QT_QUICK_BACKEND=rhi ryomanager` to try Qt’s hardware renderer after closing the running app.
-The setting applies only to this launch.
+Qt uses its hardware renderer by default.
+Use `QT_QUICK_BACKEND=software ryomanager` to force software painting after closing the running app.
+The setting applies only to this launch. The software path smears Lithic shapes over the page header while scrolling, because of a Qt bug.
 
 ## Releases
 

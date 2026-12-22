@@ -157,3 +157,21 @@ func TestAppInItsDataFolderCountsOnce(t *testing.T) {
 		t.Fatalf("use = %+v, %v", use, err)
 	}
 }
+
+func TestOpenStoreOpensItsWindow(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	// the Store's command line alone is no window
+	if err := os.WriteFile(filepath.Join(bin, "ryostore"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if NewApp().OpenStore() == nil {
+		t.Fatal("opened the command line")
+	}
+	if err := os.WriteFile(filepath.Join(bin, "ryostore-app"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewApp().OpenStore(); err != nil {
+		t.Fatal(err)
+	}
+}

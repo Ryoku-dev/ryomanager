@@ -246,9 +246,10 @@ func (r appRecord) ownsFiles(files []string) error {
 	return nil
 }
 
-// OpenStore opens the place to find new apps.
+// OpenStore opens the place to find new apps. Plain `ryostore` is its command
+// line and opens nothing.
 func (a *App) OpenStore() error {
-	cmd := exec.Command("ryostore")
+	cmd := exec.Command("ryostore-app")
 	if err := cmd.Start(); err != nil {
 		return errors.New("Ryostore is not installed")
 	}

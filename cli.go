@@ -14,7 +14,7 @@ import (
 const usage = `RyoManager · local system manager
 
   ryomanager                         Open the desktop app
-  ryomanager --page <page>           Open it on a page, such as storage/apps
+  ryomanager --page <page>           Open it on a page, such as storage/drives
   ryoku-manager --version            Show the running build
   ryoku-manager status               Live CPU, memory, disk, network, GPU and power
   ryoku-manager processes [sort]     Top 25 processes by cpu, memory or disk

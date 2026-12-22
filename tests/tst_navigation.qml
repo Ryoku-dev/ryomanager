@@ -16,11 +16,14 @@ TestCase {
         readonly property bool showGloss: true
         property bool deferred: false
         property int request: 0
+        property int changeRequest: 0
         property var actions: []
         property var diskRequest: null
         property bool fullVolume: false
         property var usage: []
+        property var rescanned: null
         property bool deferUsage: false
+        property var needs: []
         property int usageRequest: -1
         readonly property double gib: 1024 * 1024 * 1024
         signal response(int id, string data, string problem)
@@ -48,7 +51,12 @@ TestCase {
                 request = id
                 return
             }
-            if (method === "AppNeeds") response(id, "[]", "")
+            if (method === "RescanApplications") {
+                if (rescanned) response(id, JSON.stringify(rescanned), "")
+                return
+            }
+            if (method === "AppNeeds") response(id, JSON.stringify({needs, files:[]}), "")
+            if (method === "ChangeApp") changeRequest = id
             if (method === "ChangeApp" || method === "ClearAppCache") actions = actions.concat([[method, ...JSON.parse(args)]])
             if (method === "Applications") {
                 const apps = ["Browser", "Editor"].map(name => ({
@@ -67,8 +75,10 @@ TestCase {
         nativeBridge.fullVolume = false
         nativeBridge.diskRequest = null
         nativeBridge.usage = []
+        nativeBridge.rescanned = null
         nativeBridge.actions = []
         nativeBridge.deferUsage = false
+        nativeBridge.needs = []
     }
     function test_drawerAndSections() {
         const window = createTemporaryObject(app, testCase)
@@ -79,14 +89,18 @@ TestCase {
         compare(window.outline[0].name, "Live usage")
         window.chooseSection(1)
         compare(window.outlineIndex, 1)
-        nativeBridge.navigate("storage/apps")
-        compare(window.outlineIndex, 2)
+        nativeBridge.navigate("storage/folders")
+        compare(window.outlineIndex, 1)
         window.chooseSection(0)
         compare(window.subpage, "drives")
         compare(window.outlineIndex, 0)
         sidebar.search.text = "installed"
         sidebar.search.accepted()
-        compare(window.subpage, "apps")
+        compare(window.page.key, "apps")
+        // the address Ryoku Settings opens
+        nativeBridge.navigate("system")
+        nativeBridge.navigate("storage/apps")
+        compare(window.page.key, "apps")
         // Hub keeps the tree at the normal half-screen width on a tiled desktop.
         window.width = 949
         verify(sidebar.visible)
@@ -207,6 +221,15 @@ TestCase {
         mouseClick(button(dialog.contentItem, "Confirm"))
         tryCompare(dialog, "visible", false)
         compare(nativeBridge.actions, [["ChangeApp", "pacman:test0", "remove"]])
+        nativeBridge.response(nativeBridge.changeRequest, "null", "")
+        // gone at once: the new scan that follows takes seconds
+        tryVerify(() => list.itemAtIndex(0) && list.itemAtIndex(0).modelData.items[0].app.name === "Test 1")
+        compare(list.apps.length, 66)
+        // what other packages need says so in its row and asks nothing
+        nativeBridge.needs = ["test2"]
+        list.askRemove(list.apps[0])
+        verify(!dialog.opened)
+        compare(list.blockedReason, "test2 needs Test 1. Remove it first.")
         window.close()
     }
 
@@ -264,6 +287,17 @@ TestCase {
         compare(first(), "Big", "the rows reordered under the pointer")
         mouseMove(window.contentItem, 5, window.height - 5)
         tryVerify(() => first() === "Small", 2000, "the rows regroup once the pointer leaves")
+        window.close()
+    }
+
+    // gpk's last scan can be days old: the page shows it, then follows with a new one
+    function test_newScanReplacesTheLastOne() {
+        const mine = name => ({key:"npm:" + name, name, package:name, source:"npm", kind:"tool", bytes:1024, canRemove:true, builtin:false})
+        nativeBridge.rescanned = {apps:[mine("prettier")], count:1, total:1024}
+        const window = createTemporaryObject(app, testCase)
+        nativeBridge.navigate("apps")
+        compare(window.scrollView.apps.map(app => app.name), ["prettier"])
+        verify(!window.scrollView.busy)
         window.close()
     }
 
@@ -477,12 +511,12 @@ TestCase {
         const devices = [{key:"memory", name:"Memory"}, {key:"disk:sda", name:"sda"}]
         compare(Pages.search("memory", devices)[0].key, "performance/memory")
         compare(Pages.search("sda", devices)[0].key, "performance/disk:sda")
-        compare(Pages.search("apps", devices)[0].key, "storage/apps")
+        compare(Pages.search("apps", devices)[0].key, "apps")
     }
     function test_foldersAndShortcuts() {
         const keys = Pages.folders.reduce((all, group) => all.concat(group.pages), []).sort((a,b) => a-b)
         compare(keys.map(i => Pages.pages[i].key), ["system", "performance", "processes", "history",
-                                                    "connections", "files", "services", "startup", "storage", "power"])
+                                                    "connections", "files", "services", "startup", "storage", "power", "apps"])
         compare(Pages.pages[10].key, "about")
     }
 }

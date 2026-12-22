@@ -167,6 +167,10 @@ func (c *Collector) AppIcon(key string) *string {
 	icon := c.icons[key]
 	c.mu.Unlock()
 	// Only visible rows ask for icons. Keep theme lookups out of the sample.
+	return iconData(icon)
+}
+
+func iconData(icon string) *string {
 	path := resolveIcon(icon)
 	if path == "" {
 		return nil

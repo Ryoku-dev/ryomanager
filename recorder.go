@@ -85,7 +85,7 @@ func changes(prev *observation, now observation, at int64) []HistoryEvent {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	go a.watchDisks()
-	if a.page == "storage/apps" {
+	if a.page == "apps" || a.page == "storage/apps" {
 		a.preloadApplications()
 	}
 	r := &a.history

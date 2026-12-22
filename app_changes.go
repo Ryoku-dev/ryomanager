@@ -42,13 +42,15 @@ func appKey(r appRecord) string {
 	return r.Source + ":" + cmp.Or(r.Package, strings.TrimSuffix(r.DesktopID, ".desktop"))
 }
 
-// Only these come from a package manager that can take the app away again.
-var removableSources = []string{"pacman", "dnf", "xbps", "aur", "flatpak"}
+// Only these can take away again what they installed. For "local", what no
+// package manager installed, gpk deletes the files that belong to it.
+var removableSources = []string{"pacman", "dnf", "xbps", "aur", "flatpak", "nix", "brew", "am",
+	"npm", "pnpm", "bun", "pip", "pipx", "uv", "cargo", "go", "gem", "mise", "composer", "local"}
 
 // An older or partial catalogue may report a desktop component as a regular
 // package. Apply the same policy to the inventory and the removal action.
 func (r appRecord) builtIn() bool {
-	return r.Builtin || r.Package == "ryoku-desktop" || r.Package == "ryomanager" || r.Package == "ryostore" ||
+	return r.Builtin || r.part || r.Package == "ryoku-desktop" || r.Package == "ryomanager" || r.Package == "ryostore" ||
 		r.own && (r.ID == "ryomanager" || r.ID == "ryostore")
 }
 
@@ -80,12 +82,12 @@ func (r appRecord) command(verb string) ([]string, error) {
 		return nil, errors.New("this app cannot be changed here")
 	}
 	switch r.Source {
-	case "flatpak":
-		return []string{"gpk", "remove", "-m", r.Source, "--yes", "--events", r.Package}, nil
+	case "pacman", "dnf", "xbps":
+		return append(host, "remove", "--manager", r.Source, r.Package), nil
 	case "aur":
 		return []string{"/usr/bin/pkexec", "/usr/bin/pacman", "-R", "--noconfirm", "--", r.Package}, nil
 	}
-	return append(host, "remove", "--manager", r.Source, r.Package), nil
+	return []string{"gpk", "remove", "-m", r.Source, "--yes", "--events", r.Package}, nil
 }
 
 func (a *App) record(key string) (appRecord, error) {
@@ -96,30 +98,6 @@ func (a *App) record(key string) (appRecord, error) {
 		return r, errors.New("that app is no longer listed. Refresh the list, then try again")
 	}
 	return r, nil
-}
-
-// AppNeeds names the installed packages that depend on an app.
-func (a *App) AppNeeds(key string) ([]string, error) {
-	r, err := a.record(key)
-	if err != nil || r.own || !r.canRemove() {
-		return []string{}, err
-	}
-	var plan struct {
-		Data struct {
-			Steps []struct {
-				RequiredBy []string `json:"required_by"`
-			}
-		}
-	}
-	out := []string{}
-	if err := readReport(&plan, "gpk", "remove", "-m", r.Source, "--json", r.Package); err != nil {
-		return out, nil
-	}
-	for _, step := range plan.Data.Steps {
-		out = append(out, step.RequiredBy...)
-	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
 }
 
 type appEvent struct {
@@ -141,9 +119,19 @@ func (a *App) ChangeApp(key, verb string) error {
 	if err != nil {
 		return err
 	}
+	if r.Source == "local" {
+		// The command line gets here without the page's question.
+		if _, err := r.removal(); err != nil {
+			return err
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cmd := exec.Command(args[0], args[1:]...)
+	if r.Source == "pip" {
+		// Arch closes pip's door to the system. Only your own packages are listed.
+		cmd.Env = append(os.Environ(), "PIP_BREAK_SYSTEM_PACKAGES=1")
+	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -322,7 +310,9 @@ func (a *App) AppData() ([]AppUse, error) {
 	a.apps.mu.Lock()
 	known := make(map[string]appRecord, len(a.apps.known))
 	for key, r := range a.apps.known {
-		known[key] = r
+		if r.kind() != "system" {
+			known[key] = r
+		}
 	}
 	a.apps.mu.Unlock()
 	listing := homeListing(home)
@@ -333,11 +323,23 @@ func (a *App) AppData() ([]AppUse, error) {
 		if r.Source == "flatpak" {
 			use.Data -= min(use.Data, use.Cache)
 		}
+		// Some install scripts keep the program itself in its data folder.
+		if r.Source == "local" && insideAny(filepath.Join(home, ".local/bin", r.Name), data) {
+			use.Data -= min(use.Data, r.Bytes)
+		}
 		if use.Data+use.Cache > 0 {
 			out = append(out, use)
 		}
 	}
 	return out, nil
+}
+
+func insideAny(program string, folders []string) bool {
+	program, err := filepath.EvalSymlinks(program)
+	return err == nil && slices.ContainsFunc(folders, func(dir string) bool {
+		dir, err := filepath.EvalSymlinks(dir)
+		return err == nil && strings.HasPrefix(program, dir+"/")
+	})
 }
 
 func folderBytes(paths []string) uint64 {

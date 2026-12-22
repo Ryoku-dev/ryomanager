@@ -5,12 +5,15 @@ Item {
     id: icon
     required property var group
     required property var cache
+    property string method: "AppIcon"
     readonly property string key: group?.iconKey || ""
     property string image: ""
     property bool insideViewport: true
     readonly property bool symbolsAvailable: Qt.fontFamilies().includes(Lithic.font.icons)
 
     function resolve() {
+        // called late, when the window can be gone already
+        if (typeof manager === "undefined" || !manager) return
         const requested = key
         image = ""
         if (!requested || !cache) return
@@ -18,7 +21,7 @@ Item {
             image = cache.get(requested)
             return
         }
-        manager.call("AppIcon", [requested], value => {
+        manager.call(method, [requested], value => {
             cache.set(requested, value || "")
             if (key === requested) image = value || ""
         }, () => {})

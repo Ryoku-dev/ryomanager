@@ -3,9 +3,11 @@ package main
 import (
 	"cmp"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 type appRecord struct {
@@ -24,14 +26,33 @@ type appRecord struct {
 	Builtin   bool   `json:"builtin"`
 	Checkout  bool   `json:"checkout"`
 	Summary   string `json:"summary"`
+	Comment   string `json:"comment"`
+	About     string `json:"description"`
 	Exec      string `json:"exec"`
+	Icon      string `json:"icon"`
 	// From Ryoku's own catalogue, not a package list.
 	own bool
+	// The computer needs it, so it has no Remove.
+	part bool
+}
+
+// kind is the heading a row stands under.
+func (r appRecord) kind() string {
+	switch {
+	case r.own:
+		return "ryoku"
+	case r.DesktopID != "":
+		return "app"
+	case r.builtIn():
+		return "system"
+	}
+	return "tool"
 }
 
 type InstalledApp struct {
 	Builtin   bool   `json:"builtin"`
 	Key       string `json:"key"`
+	Kind      string `json:"kind"`
 	CanRemove bool   `json:"canRemove"`
 	Summary   string `json:"summary"`
 	Name      string `json:"name"`
@@ -53,14 +74,14 @@ type AppInventory struct {
 
 // The catalogue owns Ryoku apps. Count each installed package once even
 // when it ships several launchers or is reported by both sources.
-func inventory(ryoku, desktop []appRecord) (AppInventory, map[string]appRecord) {
+func inventory(ryoku, desktop, packages []appRecord) (AppInventory, map[string]appRecord) {
 	out := AppInventory{Apps: []InstalledApp{}}
 	known := map[string]appRecord{}
 	seen := map[string]bool{}
 	native := map[string]bool{}
 	add := func(r appRecord, own bool) {
 		launcher := strings.TrimSuffix(r.DesktopID, ".desktop")
-		if r.Hidden || (!own && launcher == "") {
+		if r.Hidden || (!own && cmp.Or(launcher, r.Package) == "") {
 			return
 		}
 		r.own = own
@@ -93,7 +114,7 @@ func inventory(ryoku, desktop []appRecord) (AppInventory, map[string]appRecord) 
 			seen[launcher] = true
 		}
 		known[appKey(r)] = r
-		out.Apps = append(out.Apps, InstalledApp{Key: appKey(r), Builtin: r.builtIn(), CanRemove: r.canRemove(), Summary: r.Summary, Name: cmp.Or(r.Name, r.Package, launcher, r.ID), Package: r.Package, Source: cmp.Or(r.Source, "Local"), Version: r.Version, Bytes: r.Bytes, Update: own && r.Update})
+		out.Apps = append(out.Apps, InstalledApp{Key: appKey(r), Kind: r.kind(), Builtin: r.builtIn(), CanRemove: r.canRemove(), Summary: cmp.Or(r.Summary, r.Comment, r.About), Name: cmp.Or(r.Name, r.Package, launcher, r.ID), Package: r.Package, Source: cmp.Or(r.Source, "Local"), Version: r.Version, Bytes: r.Bytes, Update: own && r.Update})
 		out.Total += r.Bytes
 		if r.Bytes == 0 {
 			out.Unknown++
@@ -105,7 +126,7 @@ func inventory(ryoku, desktop []appRecord) (AppInventory, map[string]appRecord) 
 	for _, r := range ryoku {
 		add(r, true)
 	}
-	for _, r := range desktop {
+	for _, r := range slices.Concat(desktop, packages) {
 		add(r, false)
 	}
 	out.Count = len(out.Apps)
@@ -139,13 +160,29 @@ func (a *App) Applications() (AppInventory, error) {
 	return a.loadApplications()
 }
 
+// RescanApplications reads everything again. gpk otherwise answers from its last
+// scan, which can be days old and does not see what a root helper removed.
+func (a *App) RescanApplications() (AppInventory, error) {
+	return a.readApplications("-no-cache")
+}
+
 func (a *App) loadApplications() (AppInventory, error) {
-	var desktop struct{ Data []appRecord }
+	return a.readApplications()
+}
+
+func (a *App) readApplications(gpkFlags ...string) (AppInventory, error) {
+	var desktop, list struct{ Data []appRecord }
 	var catalogue struct{ Apps []appRecord }
-	var gpkErr, ryokuErr error
+	var gpkErr, listErr, ryokuErr error
+	var facts systemFacts
 	var wait sync.WaitGroup
-	wait.Go(func() { gpkErr = readReport(&desktop, "gpk", "apps", "--json") })
+	gpk := func(dest any, verb string) error {
+		return readReportFor(time.Minute, dest, "gpk", append([]string{verb, "--json"}, gpkFlags...)...)
+	}
+	wait.Go(func() { gpkErr = gpk(&desktop, "apps") })
+	wait.Go(func() { listErr = gpk(&list, "list") })
 	wait.Go(func() { ryokuErr = readReport(&catalogue, "ryoku", "apps", "list", "--json") })
+	wait.Go(func() { facts = readSystemFacts() })
 	wait.Wait()
 	if gpkErr != nil || len(desktop.Data) > 0 && !slices.ContainsFunc(desktop.Data, func(r appRecord) bool { return r.DesktopID != "" }) {
 		desktop.Data = nil
@@ -153,14 +190,31 @@ func (a *App) loadApplications() (AppInventory, error) {
 	if ryokuErr != nil {
 		catalogue.Apps = nil
 	}
-	if desktop.Data == nil && catalogue.Apps == nil {
+	if desktop.Data == nil && catalogue.Apps == nil && len(list.Data) == 0 {
 		return AppInventory{}, errors.New("neither gpk nor the Ryoku catalogue returned installed apps")
 	}
-	result, known := inventory(catalogue.Apps, desktop.Data)
+	home, _ := os.UserHomeDir()
+	packages := tools(list.Data, facts, home)
+	icons := map[string]string{}
+	for _, rows := range [][]appRecord{desktop.Data, packages} {
+		for i := range rows {
+			r := &rows[i]
+			r.part = r.systemPart(facts)
+			if r.Source != "local" && r.Source != "flatpak" && !slices.Contains(languageSources, r.Source) {
+				r.About = cmp.Or(r.About, facts.about[r.Package])
+			}
+			icons[strings.TrimSuffix(r.DesktopID, ".desktop")] = r.Icon
+		}
+	}
+	for i := range catalogue.Apps {
+		r := &catalogue.Apps[i]
+		r.Icon = cmp.Or(r.Icon, icons[strings.TrimSuffix(r.DesktopID, ".desktop")])
+	}
+	result, known := inventory(catalogue.Apps, desktop.Data, packages)
 	a.apps.mu.Lock()
 	a.apps.known = known
 	a.apps.mu.Unlock()
-	result.Partial = desktop.Data == nil || catalogue.Apps == nil
+	result.Partial = desktop.Data == nil || catalogue.Apps == nil || listErr != nil
 	return result, nil
 }
 

@@ -14,7 +14,7 @@ for design in lithic material adwaita fluent; do
     pid=$!
     trap "kill -CONT $pid 2>/dev/null || true; kill $pid 2>/dev/null || true; cat \"\$HOME/window.log\"" EXIT
     for page in system performance processes history connections files services startup \
-                storage/apps storage/folders storage/drives power about system; do
+                apps storage/apps storage/folders storage/drives power about system; do
       kill -0 "$pid"
       dbus-send --session --print-reply --dest=dev.ryoku.ryomanager /Manager \
         dev.ryoku.ryomanager.openPage "string:$page" >/dev/null 2>&1 ||
@@ -25,7 +25,7 @@ for design in lithic material adwaita fluent; do
     # The second invocation must leave the request with a busy instance
     # without waiting for it to render or starting another window.
     kill -STOP "$pid"
-    timeout 4s "$1" --page storage/apps
+    timeout 4s "$1" --page apps
     kill -CONT "$pid"
     dbus-send --session --print-reply --dest=dev.ryoku.ryomanager /Manager \
       dev.ryoku.ryomanager.openPage string:system >/dev/null

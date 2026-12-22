@@ -10,18 +10,19 @@ var pages = [
     {key:"files", name:"Open files", gloss:"使用中", glyph:"folder_open", view:"FilesPage", terms:"owner handles folder lock"},
     {key:"services", name:"Services", gloss:"常駐", glyph:"settings", view:"ServicesPage", terms:"units running failed"},
     {key:"startup", name:"Startup", gloss:"起動", glyph:"rocket_launch", view:"StartupPage", terms:"login sign-in autostart launch environment variables"},
-    {key:"storage", name:"Storage", gloss:"記憶", glyph:"hard_drive", view:"StoragePage", terms:"drives volumes format partitions scan folders trash apps packages"},
+    {key:"storage", name:"Storage", gloss:"記憶", glyph:"hard_drive", view:"StoragePage", terms:"drives volumes format partitions scan folders trash"},
     {key:"power", name:"Power", gloss:"電源", glyph:"bolt", view:"PowerPage", terms:"profile balance battery charge sleep governor"},
-    {key:"about", name:"About", gloss:"情報", glyph:"info", view:"AboutPage", terms:"version license updates"}
+    {key:"about", name:"About", gloss:"情報", glyph:"info", view:"AboutPage", terms:"version license updates"},
+    {key:"apps", name:"Apps & tools", gloss:"応用", glyph:"apps", view:"AppsPage", terms:"installed uninstall remove delete programs software packages cache gpk pacman aur flatpak flathub nix npm pip pipx uv cargo"}
 ]
 
 var folders = [
     {name:"System", gloss:"系統", glyph:"computer", pages:[0, 1, 3]},
     {name:"Activity", gloss:"稼働", glyph:"monitoring", pages:[2, 4, 5]},
-    {name:"Management", gloss:"管理", glyph:"tune", pages:[6, 7, 8, 9]}
+    {name:"Management", gloss:"管理", glyph:"tune", pages:[11, 6, 7, 8, 9]}
 ]
 
-var storage = [{key:"drives", name:"Drives"}, {key:"folders", name:"Folders"}, {key:"apps", name:"Installed apps"}]
+var storage = [{key:"drives", name:"Drives"}, {key:"folders", name:"Folders"}]
 
 function pad(n) {
     return String(n).padStart(2, "0")

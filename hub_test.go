@@ -25,7 +25,7 @@ func TestCatalogueKeysAndLaunchers(t *testing.T) {
 		{DesktopID: "ryoku-ryoni", Source: "local", Name: "Extra Ryoni", Bytes: 10},
 		{DesktopID: "other.desktop", Source: "pacman", Package: "prowl-engine", Bytes: 30},
 	}
-	got, known := inventory(catalogue, desktop)
+	got, known := inventory(catalogue, desktop, nil)
 	if got.Count != 4 || got.Total != 60 || got.Updates != 1 || len(known) != 5 {
 		t.Fatalf("inventory = %+v, keys = %+v", got, known)
 	}
@@ -61,7 +61,7 @@ func TestInventoryDeduplicatesPackages(t *testing.T) {
 		{DesktopID: "internal", Hidden: true, Bytes: 100},
 		{DesktopID: "personal", Name: "Personal", Source: "local"},
 	}
-	got, known := inventory(native, desktop)
+	got, known := inventory(native, desktop, nil)
 	if got.Count != 3 || got.Total != 89 || got.Unknown != 1 || got.Updates != 1 || got.Apps[0].Package != "graphics" || got.Apps[1].Source != "Ryoku" {
 		t.Fatalf("%+v", got)
 	}
@@ -82,7 +82,7 @@ func TestDesktopComponentsStayBuiltIn(t *testing.T) {
 			case "package":
 				desktop = []appRecord{{DesktopID: name + ".desktop", Source: "pacman", Package: name}}
 			}
-			got, known := inventory(ryoku, desktop)
+			got, known := inventory(ryoku, desktop, nil)
 			if len(got.Apps) != 1 || !got.Apps[0].Builtin || got.Apps[0].CanRemove {
 				t.Fatalf("%s: %+v", name, got)
 			}
@@ -98,6 +98,7 @@ func TestApplicationsUsesPreloadOnlyOnce(t *testing.T) {
 	t.Setenv("PATH", bin)
 	t.Setenv("LOG", filepath.Join(bin, "queries"))
 	program := `#!/bin/sh
+[ "$1" = apps ] || exit 1
 echo query >> "$LOG"
 printf '{"data":[{"desktop_id":"app.desktop","name":"App","package":"app","source":"pacman"}]}'
 `
@@ -133,6 +134,10 @@ func TestAppCommands(t *testing.T) {
 		{appRecord{Source: "pacman", Package: "ryomanager"}, "remove", ""},
 		{appRecord{Source: "local", Package: ""}, "remove", ""},
 		{appRecord{Source: "pacman", Package: "--root"}, "remove", ""},
+		{appRecord{Source: "npm", Package: "@scope/tool"}, "remove", "gpk remove -m npm --yes --events @scope/tool"},
+		{appRecord{Source: "aur", Package: "crush-bin"}, "remove", "pkexec pacman -R --noconfirm -- crush-bin"},
+		{appRecord{Source: "pacman", Package: "linux", part: true}, "remove", ""},
+		{appRecord{Source: "maven", Package: "junit"}, "remove", ""},
 		{appRecord{Source: "pacman", Package: "mpv"}, "install", ""},
 		{appRecord{ID: "ryotunes", own: true}, "install", "pkexec ryoku-host apps --stdin-cancel ryoku install ryotunes"},
 		{appRecord{ID: "ryotunes", own: true, Installed: true}, "update", ""},

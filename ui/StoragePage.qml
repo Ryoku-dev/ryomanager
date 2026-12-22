@@ -4,10 +4,10 @@ Loader {
     id: page
 
     property string scanPath: ""
-    readonly property var sections: ["drives", "folders", "apps"]
+    readonly property var sections: ["drives", "folders"]
     readonly property int tab: Math.max(0, sections.indexOf(manager.subpage))
     readonly property Flickable flickable: item as Flickable
-    sourceComponent: [drives, folders, apps][page.tab]
+    sourceComponent: [drives, folders][page.tab]
 
     Component {
         id: drives
@@ -29,10 +29,5 @@ Loader {
                 }
             }
         }
-    }
-
-    Component {
-        id: apps
-        StorageApps {}
     }
 }

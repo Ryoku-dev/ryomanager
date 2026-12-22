@@ -85,6 +85,8 @@ Window {
         question.show(title, description, done, true, "", initial)
     }
     function navigate(link) {
+        // the address Ryoku Settings and older links have for it
+        if (link === "storage/apps") link = "apps"
         const slash = link.indexOf("/")
         const key = slash < 0 ? link : link.slice(0, slash)
         const i = pages.findIndex(p => p.key === key)
@@ -174,8 +176,7 @@ Window {
     Shortcut { sequence: "Ctrl+K"; onActivated: manager.focusSearch() }
     Shortcut {
         sequence: "Ctrl+F"
-        enabled: !["processes", "connections", "services"].includes(manager.page.key)
-                 && !(manager.page.key === "storage" && manager.subpage === "apps")
+        enabled: !["processes", "connections", "services", "apps"].includes(manager.page.key)
         onActivated: manager.focusSearch()
     }
     Shortcut { sequence: "Escape"; enabled: manager.drawerOpen; onActivated: manager.focusPage() }
@@ -278,7 +279,7 @@ Window {
         model: manager.pages.length
         delegate: Shortcut {
             required property int index
-            sequence: "Alt+" + (index === 10 ? "A" : index)
+            sequence: "Alt+" + (index === 10 ? "A" : index === 11 ? "I" : index)
             onActivated: manager.navigate(manager.pages[index].key)
         }
     }

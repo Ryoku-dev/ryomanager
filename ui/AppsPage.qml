@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
 import Lithic
+import "Apps.js" as Apps
 import "Format.js" as F
 
+// Everything installed on this computer, whichever package manager put it there.
 ListView {
     id: root
 
@@ -22,52 +24,39 @@ ListView {
     property bool busy: false
     property bool measuring: false
     property int measurement: 0
+    property int reading: 0
     property bool changing: false
     property string source: ""
+    property string kind: ""
     property string query: ""
     property bool byName: false
-    property bool bySize: true
+    property bool bySize: false
+    property var icons: new Map()
     readonly property var apps: inventory?.apps || []
-    readonly property var sources: {
-        const counts = new Map()
-        for (const app of apps)
-            counts.set(app.source, (counts.get(app.source) || 0) + 1)
-        const options = [{id: "", label: "All", count: apps.length}]
-        for (const key of Array.from(counts.keys()).sort())
-            options.push({id: key, label: sourceName(key), count: counts.get(key)})
-        options.push({id: "Updates", label: "Updates", count: inventory?.updates || 0})
-        return options
-    }
-    readonly property int filterIndex: Math.max(0, sources.findIndex(option => option.id === source))
+    readonly property var kinds: Apps.filters(apps)
+    readonly property int kindIndex: Math.max(0, kinds.findIndex(option => option.id === kind))
+    readonly property var places: Apps.places(apps)
+    readonly property int placeIndex: Math.max(0, places.findIndex(option => option.id === source))
+    readonly property var own: apps.filter(app => Apps.kindOf(app) !== "system")
+    readonly property var found: Apps.matches(apps, query)
+    readonly property var results: Apps.groups(found, {query, kind, source, byName, bySize}, app => total(app, orderUsage))
+    readonly property int shown: results.reduce((sum, group) => sum + group.rows.length, 0)
+    // what the search finds outside the chosen filters
+    readonly property int elsewhere: query.trim() && (kind || source) ? found.length - shown : 0
+    readonly property bool idle: !job && !changing
     readonly property real columnWidth: Math.max(1, width - 48)
-
-    function sourceName(key) {
-        return ({aur: "AUR", flatpak: "Flatpak", pacman: "Pacman", dnf: "DNF", xbps: "XBPS"})[key] || key
-    }
 
     // Each visible group uses the same SettingRow and Slab as Hub. Limit the
     // number of rows a ListView delegate creates on a large system.
     function sections() {
-        const mib = 1024 * 1024
-        const labels = ["1 GiB or more", "100 MiB to 1 GiB", "10 to 100 MiB", "Under 10 MiB", "Size unknown"]
-        const groups = labels.map(() => [])
-        const needle = query.trim().toLowerCase()
-        for (const app of apps) {
-            if (source && !(source === "Updates" ? app.update : source === app.source)) continue
-            if (needle && ![app.name, app.package, app.summary].join(" ").toLowerCase().includes(needle)) continue
-            const size = total(app, orderUsage)
-            const group = !bySize || size >= 1024 * mib ? 0 : size >= 100 * mib ? 1 : size >= 10 * mib ? 2 : size ? 3 : 4
-            groups[group].push({app, size})
-        }
         const result = []
         const chunk = 16
-        groups.forEach((rows, index) => {
-            rows.sort((a, b) => (byName ? 0 : b.size - a.size) || a.app.name.localeCompare(b.app.name))
-            for (let i = 0; i < rows.length; i += chunk) {
-                result.push({title: bySize && i === 0 ? labels[index] : "", count: rows.length,
-                    items: rows.slice(i, i + chunk)})
+        for (const group of results) {
+            for (let i = 0; i < group.rows.length; i += chunk) {
+                result.push({title: i === 0 ? group.title : "", count: group.rows.length,
+                    items: group.rows.slice(i, i + chunk)})
             }
-        })
+        }
         return result
     }
 
@@ -76,46 +65,79 @@ ListView {
         return app.bytes + (use?.data || 0) + (use?.cache || 0)
     }
 
+    function show(next) {
+        inventory = next
+        if (!places.some(option => option.id === source)) source = ""
+        if (!kinds.some(option => option.id === kind)) kind = ""
+    }
+
     function failed(error) {
-        busy = changing = false
+        changing = false
         pendingKey = ""
         manager.notify(error)
     }
 
+    // The first list comes from gpk's last scan, which may be days old. A new scan
+    // takes seconds, so it follows while the page is already of use.
     function refresh() {
-        if (busy) return
+        const sequence = ++reading
         busy = true
         manager.call("Applications", [], result => {
-            inventory = result
+            if (sequence !== root.reading) return
+            show(result)
+            measure()
+            rescan()
+        }, error => {
+            if (sequence === root.reading) rescan()
+        })
+    }
+
+    function rescan() {
+        const sequence = ++reading
+        busy = true
+        manager.call("RescanApplications", [], result => {
+            if (sequence !== root.reading) return
             busy = false
-            measuring = true
-            const sequence = ++measurement
-            if (!sources.some(option => option.id === source)) source = ""
-            // Browsing and searching are available before measuring home folders finishes.
-            manager.call("AppData", [], data => {
-                if (sequence !== root.measurement) return
-                const byKey = {}
-                let sum = 0
-                let dataSum = 0
-                for (const entry of data || []) {
-                    byKey[entry.key] = entry
-                    sum += entry.cache
-                    dataSum += entry.data
-                }
-                usage = byKey
-                cacheBytes = sum
-                dataBytes = dataSum
-                measuring = false
-            }, error => {
-                if (sequence !== root.measurement) return
-                measuring = false
-                manager.notify(error)
-            })
-        }, failed)
+            if (JSON.stringify(result) === JSON.stringify(inventory)) return
+            show(result)
+            measure()
+        }, error => {
+            if (sequence !== root.reading) return
+            busy = false
+            manager.notify(error)
+        })
+    }
+
+    // Browsing and searching are available before measuring home folders finishes.
+    function measure() {
+        measuring = true
+        const sequence = ++measurement
+        manager.call("AppData", [], data => {
+            if (sequence !== root.measurement) return
+            const byKey = {}
+            let sum = 0
+            let dataSum = 0
+            for (const entry of data || []) {
+                byKey[entry.key] = entry
+                sum += entry.cache
+                dataSum += entry.data
+            }
+            usage = byKey
+            cacheBytes = sum
+            dataBytes = dataSum
+            measuring = false
+        }, error => {
+            if (sequence !== root.measurement) return
+            measuring = false
+            manager.notify(error)
+        })
     }
 
     function change(app, clear) {
-        if (changing || job) return
+        if (!idle) return
+        // A scan from before the change would bring the app back.
+        ++reading
+        busy = false
         clearing = clear
         changing = true
         pendingKey = app.key
@@ -123,11 +145,16 @@ ListView {
         manager.call(clear ? "ClearAppCache" : "ChangeApp", clear ? [app.key] : [app.key, "remove"], () => {
             changing = false
             pendingKey = ""
-            manager.notify(clear ? app.name + " has an empty cache." : app.name + " is removed. Your settings and files stay.")
-            refresh()
+            manager.notify(clear ? app.name + " has an empty cache." : app.name + " is removed.")
+            if (clear) {
+                measure()
+                return
+            }
+            show(Object.assign({}, inventory, {apps: apps.filter(other => other.key !== app.key)}))
+            rescan()
         }, error => {
             failed(error)
-            refresh()
+            rescan()
         })
     }
 
@@ -136,17 +163,17 @@ ListView {
         changing = true
         pendingKey = app.key
         blockedKey = ""
-        manager.call("AppNeeds", [app.key], needs => {
+        manager.call("AppNeeds", [app.key], plan => {
             changing = false
             pendingKey = ""
-            if (needs?.length) {
+            const needs = plan.needs
+            if (needs.length) {
                 blockedKey = app.key
-                blockedReason = needs.join(", ") + (needs.length === 1 ? " needs " : " need ") + app.name + ". Remove the dependent apps first."
+                blockedReason = needs.slice(0, 5).join(", ") + (needs.length > 5 ? " and " + (needs.length - 5) + " more" : "")
+                    + (needs.length === 1 ? " needs " : " need ") + app.name + ". Remove " + (needs.length === 1 ? "it" : "them") + " first."
                 return
             }
-            manager.confirm("Remove " + app.name + "?",
-                "This uninstalls " + app.name + " for everyone on this computer. Your settings and files stay.",
-                () => change(app, false))
+            manager.confirm("Remove " + app.name + "?", Apps.warning(app, plan.files), () => change(app, false))
         }, failed)
     }
 
@@ -161,7 +188,7 @@ ListView {
             if (name !== "app-job") return
             root.job = data
             // A change started before this page opened has no local completion callback.
-            if (!data && !root.changing) root.refresh()
+            if (!data && !root.changing) root.rescan()
         }
     }
 
@@ -270,8 +297,8 @@ ListView {
                     columns: head.narrow ? 2 : 4
                     columnSpacing: LithicTokens.space.s5
                     rowSpacing: LithicTokens.space.s3
-                    Reading { Layout.fillWidth: true; caption: "App files"; value: F.bytes(root.inventory?.total || 0) }
-                    Reading { Layout.fillWidth: true; caption: "Installed apps"; value: F.number(root.inventory?.count || 0) }
+                    Reading { Layout.fillWidth: true; caption: "Apps and tools"; value: F.number(root.own.length) }
+                    Reading { Layout.fillWidth: true; caption: "Their files"; value: F.bytes(root.own.reduce((sum, app) => sum + app.bytes, 0)) }
                     Reading { Layout.fillWidth: true; caption: "Your data"; value: root.measuring ? "…" : F.bytes(root.dataBytes) }
                     Reading { Layout.fillWidth: true; caption: "Cache"; value: root.measuring ? "…" : F.bytes(root.cacheBytes) }
                 }
@@ -280,8 +307,9 @@ ListView {
                     small: true
                     text: "Refresh"
                     glyph: "refresh"
-                    enabled: !root.busy && !root.measuring && !root.job && !root.changing
-                    onClicked: root.refresh()
+                    busy: root.busy
+                    enabled: !root.busy && root.idle
+                    onClicked: root.rescan()
                 }
             }
         }
@@ -291,7 +319,7 @@ ListView {
             Layout.topMargin: LithicTokens.space.s4
             Working { active: root.busy; visible: active }
             BodyText {
-                text: root.busy ? "Looking for installed apps…" : "Could not read installed apps."
+                text: root.busy ? "Looking for everything installed here…" : "Could not read what is installed."
                 muted: true
             }
             Plaque { visible: !root.busy; kind: "tonal"; glyph: "refresh"; text: "Retry"; onClicked: root.refresh() }
@@ -299,74 +327,90 @@ ListView {
         BodyText {
             visible: !!root.inventory?.partial
             muted: true
-            text: "Only one app list answered. Some apps may be missing."
+            text: "Not every package manager answered, so something may be missing here."
+        }
+        RowLayout {
+            visible: !!root.inventory
+            Layout.fillWidth: true
+            spacing: LithicTokens.space.s3
+            Search {
+                id: find
+                objectName: "appFilter"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 100
+                placeholderText: "Find an app, tool or package"
+                accessibleName: "Find an app, tool or package"
+                onTextChanged: root.query = text
+            }
+            Shortcut {
+                sequences: [StandardKey.Find]
+                onActivated: {
+                    root.positionViewAtBeginning()
+                    find.forceActiveFocus()
+                    find.selectAll()
+                }
+            }
+            Label { text: "From"; typeRole: "detail"; inkRole: "fg2" }
+            Choice {
+                Layout.preferredWidth: Math.max(implicitWidth, 230)
+                Accessible.name: "Where it came from"
+                options: root.places.map(option => option.label + "  " + option.count)
+                Binding on currentIndex { value: root.placeIndex }
+                onSelected: index => root.source = root.places[index].id
+            }
         }
         Filters {
             id: filters
             visible: !!root.inventory && implicitWidth <= head.width
-            accessibleName: "Show apps from"
-            model: root.sources
-            Binding on currentIndex { value: root.filterIndex }
-            onActivated: index => root.source = root.sources[index].id
+            accessibleName: "What to show"
+            model: root.kinds
+            Binding on currentIndex { value: root.kindIndex }
+            onActivated: index => root.kind = root.kinds[index].id
         }
         GridLayout {
             visible: !!root.inventory
-            columns: head.narrow ? 2 : 3
+            columns: head.narrow ? 1 : 2
             columnSpacing: LithicTokens.space.s4
             rowSpacing: LithicTokens.space.s3
             Layout.fillWidth: true
+            Choice {
+                visible: !filters.visible
+                Layout.preferredWidth: Math.max(implicitWidth, 230)
+                Accessible.name: "What to show"
+                options: root.kinds.map(option => option.label + "  " + option.count)
+                Binding on currentIndex { value: root.kindIndex }
+                onSelected: index => root.kind = root.kinds[index].id
+            }
             RowLayout {
-                Layout.columnSpan: head.narrow ? 2 : 1
                 Layout.fillWidth: true
                 spacing: LithicTokens.space.s3
-                Search {
-                    id: find
-                    objectName: "appFilter"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 100
-                    placeholderText: "Find an installed app"
-                    accessibleName: "Find an installed app"
-                    onTextChanged: root.query = text
+                Segmented {
+                    accessibleName: "Sort"
+                    model: ["Largest first", "A to Z"]
+                    currentIndex: root.byName ? 1 : 0
+                    onActivated: index => root.byName = index === 1
                 }
-                Shortcut {
-                    sequences: [StandardKey.Find]
-                    onActivated: {
-                        root.positionViewAtBeginning()
-                        find.forceActiveFocus()
-                        find.selectAll()
-                    }
-                }
-                Choice {
-                    visible: !filters.visible
-                    Accessible.name: "Show apps from"
-                    options: root.sources.map(option => option.label + "  " + option.count)
-                    Binding on currentIndex { value: root.filterIndex }
-                    onSelected: index => root.source = root.sources[index].id
-                }
-            }
-            Segmented {
-                accessibleName: "Sort apps"
-                model: ["Largest first", "A to Z"]
-                currentIndex: root.byName ? 1 : 0
-                onActivated: index => root.byName = index === 1
-            }
-            RowLayout {
-                Layout.fillWidth: head.narrow
-                Layout.alignment: Qt.AlignRight
-                spacing: LithicTokens.space.s2
-                Item { visible: head.narrow; Layout.fillWidth: true }
+                Item { Layout.fillWidth: true }
                 Label { text: "Group by size"; typeRole: "detail" }
                 Toggle {
                     checked: root.bySize
-                    Accessible.name: "Group apps by size"
+                    Accessible.name: "Group by size"
                     onToggled: root.bySize = checked
                 }
             }
         }
         BodyText {
-            visible: !!root.inventory && !root.count
-            text: root.query.trim() ? "No app matches “" + root.query.trim() + "”." : "No matching apps."
+            visible: !!root.inventory && !root.shown
+            text: root.query.trim() ? "Nothing here matches “" + root.query.trim() + "”." : "Nothing installed matches these filters."
             muted: true
+        }
+        Plaque {
+            visible: root.elsewhere > 0
+            kind: "tonal"
+            small: true
+            glyph: "filter_alt_off"
+            text: "Show " + root.elsewhere + (root.shown ? " more" : "") + (root.elsewhere === 1 ? " match" : " matches") + " outside these filters"
+            onClicked: root.kind = root.source = ""
         }
         Item { implicitHeight: 1 }
     }
@@ -391,7 +435,7 @@ ListView {
                 width: parent.width
                 Repeater {
                     model: group.modelData.items
-                    StorageAppRow {
+                    AppRow {
                         required property var modelData
                         app: modelData.app
                         total: root.total(modelData.app)
@@ -406,11 +450,21 @@ ListView {
         width: root.columnWidth
         topPadding: LithicTokens.space.s3
         bottomPadding: LithicTokens.space.s6
-        Plaque {
-            kind: "quiet"
-            glyph: "open_in_new"
-            text: "Open Ryoku apps in Settings"
-            onClicked: manager.call("OpenSettings", ["ryoku-apps"])
+        Flow {
+            width: parent.width
+            spacing: LithicTokens.space.s2
+            Plaque {
+                kind: "quiet"
+                glyph: "storefront"
+                text: "Find new apps in Ryostore"
+                onClicked: manager.call("OpenStore", [])
+            }
+            Plaque {
+                kind: "quiet"
+                glyph: "open_in_new"
+                text: "Open Ryoku apps in Settings"
+                onClicked: manager.call("OpenSettings", ["ryoku-apps"])
+            }
         }
     }
 }

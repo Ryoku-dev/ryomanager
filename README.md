@@ -2,7 +2,7 @@
 
 RyoManager is Ryoku’s native system manager for Linux. It uses the same navigation, typography, colour roles and motion preferences as Ryoku Settings. Pick Lithic, Material, Adwaita or Fluent in **Settings → Appearance → Style** and every button, menu, list and page takes that style's shapes, spacing and motion. Open windows follow changes to the palette, light or dark mode, contrast, tint, motion preferences.
 
-Press **Ctrl+K** to search pages and processes. **Alt+0** through **Alt+9** open Overview, Performance, Processes, History, Connections, Open files, Services, Startup, Storage and Power respectively. **Alt+A** opens About. Alt+Left returns to Overview. **Ctrl+F** focuses the process filter. Open a folder to see its pages. Select a resource under Performance or choose Drives, Folders or Installed apps under Storage. On smaller windows the menu button opens the same sidebar in a drawer.
+Press **Ctrl+K** to search pages and processes. **Alt+0** through **Alt+9** open Overview, Performance, Processes, History, Connections, Open files, Services, Startup, Storage and Power respectively. **Alt+A** opens About and **Alt+I** opens Apps & tools. Alt+Left returns to Overview. **Ctrl+F** focuses the filter of Processes, Connections, Services and Apps & tools. Open a folder to see its pages. Select a resource under Performance or choose Drives or Folders under Storage. On smaller windows the menu button opens the same sidebar in a drawer.
 
 ## Investigating a slowdown
 
@@ -25,7 +25,7 @@ The private SQLite database lives at `${XDG_STATE_HOME:-$HOME/.local/state}/ryom
 - **Startup** adds, edits and removes the apps, commands and variables Ryoku starts at sign-in, and turns the entries other apps added on or off. A system entry is copied into your account before it is turned off.
 - **Storage → Drives** draws each drive as a map of its volumes and unallocated space, and follows drives as they are plugged in. Create a named volume in unallocated space, shrink or grow one, rename, format, check, delete, or safely remove a drive. A drive letter such as `E:` mounts the volume at `/mnt/E` through `/etc/fstab`, so it returns after a restart and never holds up the boot. ext4, Btrfs and NTFS shrink and grow. XFS and F2FS only grow. exFAT and FAT32 keep their size. Changes go through UDisks2 and Polkit. The volume is identified again right before each write, volumes the system runs from can only be resized, and erasing anything requires typing its name.
 - **Storage → Folders** measures your home folder, a chosen folder or the whole computer, then opens any folder in the result at once and lists the largest files. It counts allocated blocks and hard links once, stays on one file system and leaves out symlinks and snapshots. Items of yours in the last scan can move to Trash, and Trash can be emptied.
-- **Storage → Installed apps** lists installed apps with the space of the app, its data and its cache, using the same gpk and Ryoku catalogues as Settings. Remove an app or clear its cache. Ryoku Settings manages optional Ryoku apps. RyoManager and Ryostore ship with the desktop. An app other packages need is not removed.
+- **Apps & tools** lists everything installed on this computer, whichever package manager put it there: the system's own, the AUR, Flathub, Nixpkgs, npm, PyPI, crates.io and more, through gpk and the Ryoku catalogue. Search it, filter it by kind or by source, see the space of each app with its data and cache, then remove it or clear its cache. Parts of the system have their own filter and no Remove, RyoManager and Ryostore ship with the desktop, and an app other packages need is not removed. An app that was installed by hand lists the files that go before you confirm.
 - **Power** shows the charge limit and health when available. Choose a system profile and use Undo or Ctrl+Z within five seconds to restore the previous one. Set the charge limit on supported laptops. Ryoku Settings handles graphics and sleep.
 - **History → Power-on time** reads 14 days of hours awake from the system journal. These totals can cover periods outside RyoManager recording. Select a day to inspect resource samples.
 - **About** shows the running version, Git revision when available, installed package, channel and repository version. It checks on first visit and on request. **Update** asks Polkit to run the Ryoku package helper for `ryomanager` and verifies the installed version afterward. Reopen the packaged app to run the new version. A separate local build remains unchanged.
@@ -84,7 +84,7 @@ go vet ./...
 make build
 build/bin/ryomanager --version
 scripts/test-window.sh build/bin/ryomanager
-build/bin/ryomanager --page storage/apps
+build/bin/ryomanager --page apps
 ```
 
 `make generate` prepares the Qt meta-object code and resources for direct Go commands.

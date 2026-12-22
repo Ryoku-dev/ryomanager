@@ -10,7 +10,11 @@ import (
 )
 
 func readReport(dest any, program string, args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	return readReportFor(10*time.Second, dest, program, args...)
+}
+
+func readReportFor(limit time.Duration, dest any, program string, args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, program, args...).Output()
 	if ctx.Err() != nil {

@@ -153,8 +153,8 @@ Rectangle {
                                 duration: manager.tone.unfold
                                 // the round designs unfold on their style's curve, which never
                                 // passes its end: a height that moves the rows below must not bob
-                                easing.type: sidebar.engraved ? Easing.OutCubic : Easing.BezierSpline
-                                easing.bezierCurve: Lithic.curve
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: sidebar.engraved ? Lithic.curveMove : Lithic.curve
                             }
                         }
                         Rectangle {

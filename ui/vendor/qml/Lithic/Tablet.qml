@@ -33,12 +33,14 @@ T.AbstractButton {
         && (stateHovered || stateFocused)
     readonly property bool _layer: root._s.look.layer
     readonly property color titleInk: Lithic.paint(selected ? "rowOnInk" : "rowInk", root._s)
-    readonly property color quietInk: _layer ? (selected ? titleInk : Lithic.fg2) : selected ? Lithic.onSel2 : Lithic.fg3
+    readonly property color quietInk: _layer ? (selected ? titleInk : Lithic.fg2) : selected ? Lithic.fg2 : Lithic.fg3
     readonly property color claimInk: selected
         ? titleInk
         : tone === "idle" ? Lithic.fg2 : Lithic.stone(tone)
-    readonly property color baseFill: selected ? Lithic.paint("rowOn", root._s)
-        : _layer ? Lithic.paint("rowPlane", root._s) : Lithic.stone2
+    // Lithic's chosen tone is a wash, so in a list the mark behind the row carries it alone
+    readonly property bool _marked: !_layer && ListView.view !== null && ListView.view.highlightItem !== null
+    readonly property color baseFill: selected ? (_marked ? "transparent" : Lithic.paint("rowOn", root._s))
+        : _layer ? Lithic.paint("rowPlane", root._s) : Lithic.slab
 
     implicitWidth: root._s.size.listMedium
     implicitHeight: compact
@@ -53,6 +55,8 @@ T.AbstractButton {
     // keyboard focus lays the style's focus layer (Material's 0.10, none elsewhere); only
     // the strongest state shows
     readonly property real _focusLayer: stateFocused ? root._s.alpha.focusFill : 0
+
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
 
     background: CutRect {
         fill: root.statePressed

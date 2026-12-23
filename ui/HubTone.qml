@@ -2,8 +2,8 @@ import QtQuick
 import Lithic
 
 // Settings' surfaces and motion, in the design language the desktop draws in (Lithic.design).
-// Lithic lays everything on one paper and draws each plane by its cut hairline; the round
-// designs lift the page and its groups of rows off the ground in their palette's surface
+// Every design lifts the page off the sidebar and a card off the page; Lithic also rules each
+// plane with a cut hairline, and the round designs take their steps from their palette's surface
 // containers. Every shape is a CutRect, so its corners follow the design too.
 QtObject {
     // the sheet's ornaments (rulers, register marks, numbers, kanji) belong to the engraved
@@ -36,5 +36,8 @@ QtObject {
     // sheet's own pace; the round designs move at their style's
     readonly property int quick: Lithic.duration(engraved ? 120 : Lithic.style.motion.hoverIn)
     readonly property int move: Lithic.duration(engraved ? 240 : Lithic.style.motion.spatial)
-    readonly property int unfold: Lithic.duration(engraved ? 260 : Lithic.style.motion.unfold)
+    readonly property int unfold: Lithic.duration(engraved ? Lithic.style.motion.spatial : Lithic.style.motion.unfold)
+    // what changes place runs on Lithic's big spring; the round designs ease out
+    readonly property int travel: engraved ? Lithic.duration(Lithic.style.motion.spatial) : move
+    readonly property int ease: engraved ? Easing.BezierSpline : Easing.OutCubic
 }

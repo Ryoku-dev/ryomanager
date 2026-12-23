@@ -22,7 +22,7 @@ Item {
     visible: height > 0
     Behavior on height {
         enabled: root.animate
-        NumberAnimation { duration: manager.tone.unfold; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: manager.tone.unfold; easing.type: manager.tone.ease; easing.bezierCurve: Lithic.curveMove }
     }
 
     // the thread the sections hang on, from under the page's mark to the last of them; every
@@ -92,7 +92,7 @@ Item {
                         color: line.here ? manager.tone.accent : manager.tone.side
                         border.width: line.here ? 0 : 1
                         border.color: line.hovered ? Lithic.fg2 : manager.tone.guide
-                        Behavior on width { NumberAnimation { duration: manager.tone.move; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+                        ChiselNumberBehavior on width { mark: true }
                         Behavior on color { ColorAnimation { duration: manager.tone.quick } }
                     }
                     Label {
@@ -108,7 +108,7 @@ Item {
                         typeRole: manager.tone.engraved ? "caption" : "detail"
                         ink: line.here ? (manager.tone.engraved ? Lithic.fg : Lithic.goldInk) : line.hovered ? Lithic.fg2 : manager.tone.engraved ? Lithic.fg3 : Lithic.fg2
                         font.weight: !line.here ? Font.Normal : manager.tone.engraved ? Font.DemiBold : Font.Medium
-                        Behavior on anchors.leftMargin { NumberAnimation { duration: manager.tone.move; easing.type: Easing.OutCubic } }
+                        Behavior on anchors.leftMargin { NumberAnimation { duration: manager.tone.travel; easing.type: manager.tone.ease; easing.bezierCurve: Lithic.curveMove } }
                         Behavior on ink { ColorAnimation { duration: manager.tone.quick } }
                     }
                 }

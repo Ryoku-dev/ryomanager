@@ -264,16 +264,14 @@ Item {
                         toggleItem: choose
                         opener: choose
                         dismissOnly: true
-                        // the round designs float it as a menu, on its own tone with a shadow;
-                        // Lithic keeps the paper and its edge
                         CutRect {
                             implicitWidth: Math.min(360, page.width - 40)
                             implicitHeight: options.implicitHeight + 32
                             part: "popover"
-                            fill: manager.tone.engraved ? Lithic.stone2 : Lithic.paint("menu")
-                            strokeColor: manager.tone.engraved ? Lithic.edge : Lithic.paint("menuStroke")
+                            fill: Lithic.paint("menu")
+                            strokeColor: Lithic.paint("menuStroke")
                             strokeWidth: 1
-                            shadow: manager.tone.engraved ? "" : "menu"
+                            shadow: "menu"
                             Flickable {
                                 id: optionScroll
                                 anchors.fill: parent

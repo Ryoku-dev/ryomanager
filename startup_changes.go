@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 // Variable is exported to every app when the session starts.
@@ -42,13 +44,13 @@ func desktopSettings() (map[string]any, error) {
 	defer cancel()
 	data, err := exec.CommandContext(ctx, "ryoku-hub", "desktop", "get").Output()
 	if err != nil {
-		return nil, fmt.Errorf("Ryoku's desktop settings could not be read: %w", err)
+		return nil, fmt.Errorf(i18n.T("Ryoku's desktop settings could not be read: %w"), err)
 	}
 	read := json.NewDecoder(bytes.NewReader(data))
 	read.UseNumber()
 	var store map[string]any
 	if err := read.Decode(&store); err != nil {
-		return nil, errors.New("Ryoku's desktop settings could not be read")
+		return nil, errors.New(i18n.T("Ryoku's desktop settings could not be read"))
 	}
 	return store, nil
 }
@@ -99,10 +101,10 @@ func saveList(key string, same func([]map[string]any) bool, next func([]map[stri
 	}
 	list, ok := storeList(store, key)
 	if !ok {
-		return errors.New("this window manager cannot do that at sign-in")
+		return errors.New(i18n.T("this window manager cannot do that at sign-in"))
 	}
 	if !same(list) {
-		return errors.New("the list changed somewhere else. Refresh, then try again")
+		return errors.New(i18n.T("the list changed somewhere else. Refresh, then try again"))
 	}
 	store["desktop"].(map[string]any)[key] = next(list)
 	data, err := json.Marshal(store)
@@ -112,7 +114,7 @@ func saveList(key string, same func([]map[string]any) bool, next func([]map[stri
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if out, err := exec.CommandContext(ctx, "ryoku-hub", "desktop", "save", string(data)).CombinedOutput(); err != nil {
-		return fmt.Errorf("the window manager did not accept the change: %.300s", cmp.Or(strings.TrimSpace(string(out)), err.Error()))
+		return fmt.Errorf(i18n.T("the window manager did not accept the change: %.300s"), cmp.Or(strings.TrimSpace(string(out)), err.Error()))
 	}
 	return nil
 }
@@ -133,7 +135,7 @@ func (a *App) SaveStartupCommands(before, after []string) error {
 	for i, command := range after {
 		after[i] = strings.TrimSpace(command)
 		if after[i] == "" || strings.ContainsFunc(after[i], unicode.IsControl) {
-			return errors.New("enter one command without line breaks")
+			return errors.New(i18n.T("enter one command without line breaks"))
 		}
 	}
 	return saveList("autostart", func(list []map[string]any) bool {
@@ -153,10 +155,10 @@ func (a *App) SaveVariables(before, after []Variable) error {
 	seen := map[string]bool{}
 	for _, v := range after {
 		if !variableName.MatchString(v.Key) || seen[v.Key] {
-			return errors.New("use a different name for each variable, made of letters, digits and underscores")
+			return errors.New(i18n.T("use a different name for each variable, made of letters, digits and underscores"))
 		}
 		if strings.ContainsFunc(v.Value, unicode.IsControl) {
-			return errors.New("a value cannot contain line breaks")
+			return errors.New(i18n.T("a value cannot contain line breaks"))
 		}
 		seen[v.Key] = true
 	}
@@ -177,11 +179,11 @@ func (a *App) SetAutostart(file string, enabled bool) error {
 	startupLock.Lock()
 	defer startupLock.Unlock()
 	if file != filepath.Base(file) || !strings.HasSuffix(file, ".desktop") {
-		return errors.New("that is not an autostart entry")
+		return errors.New(i18n.T("that is not an autostart entry"))
 	}
 	dirs := autostartFolders()
 	if len(dirs) == 0 {
-		return errors.New("the account's settings folder is not available")
+		return errors.New(i18n.T("the account's settings folder is not available"))
 	}
 	for _, dir := range dirs {
 		data, err := os.ReadFile(filepath.Join(dir, file))
@@ -206,7 +208,7 @@ func (a *App) SetAutostart(file string, enabled bool) error {
 		}
 		return os.Rename(temp.Name(), target)
 	}
-	return errors.New("that entry is no longer there. Refresh the list")
+	return errors.New(i18n.T("that entry is no longer there. Refresh the list"))
 }
 
 // switchEntry rewrites only the two keys that decide whether an entry starts.

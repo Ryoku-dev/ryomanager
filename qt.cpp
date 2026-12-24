@@ -85,7 +85,7 @@ extern "C" void postEvent(char *name, char *json) {
     }
 }
 
-extern "C" int runQt(char *initialPage) {
+extern "C" int runQt(char *initialPage, char *translations) {
     int argc = 1;
     char name[] = "ryomanager";
     char *argv[] = {name, nullptr};
@@ -158,6 +158,7 @@ extern "C" int runQt(char *initialPage) {
     engine.addImportPath("qrc:/vendor/qml");
     engine.rootContext()->setContextProperty("nativeBridge", &bridge);
     engine.rootContext()->setContextProperty("initialPage", page);
+    engine.rootContext()->setContextProperty("translations", QString::fromUtf8(translations));
     engine.load(QUrl("qrc:/Main.qml"));
     if (!engine.rootObjects().isEmpty())
         bridge.window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());

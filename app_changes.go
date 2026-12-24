@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 // AppJob is the one install, update or removal in progress, as the page shows it.
@@ -71,7 +73,7 @@ func (r appRecord) command(verb string) ([]string, error) {
 	if r.own {
 		ok := verb == "install" && !r.Installed || verb == "update" && r.Update || verb == "remove" && r.canRemove()
 		if !ok {
-			return nil, errors.New("that app changed. Refresh the list, then try again")
+			return nil, errors.New(i18n.T("that app changed. Refresh the list, then try again"))
 		}
 		if r.ID == "ryoport" && r.Checkout {
 			return []string{"ryoku", "apps", "checkout", "--stdin-cancel", verb, r.ID}, nil
@@ -79,7 +81,7 @@ func (r appRecord) command(verb string) ([]string, error) {
 		return append(host, "ryoku", verb, r.ID), nil
 	}
 	if verb != "remove" || !r.canRemove() {
-		return nil, errors.New("this app cannot be changed here")
+		return nil, errors.New(i18n.T("this app cannot be changed here"))
 	}
 	switch r.Source {
 	case "pacman", "dnf", "xbps":
@@ -95,7 +97,7 @@ func (a *App) record(key string) (appRecord, error) {
 	defer a.apps.mu.Unlock()
 	r, ok := a.apps.known[key]
 	if !ok {
-		return r, errors.New("that app is no longer listed. Refresh the list, then try again")
+		return r, errors.New(i18n.T("that app is no longer listed. Refresh the list, then try again"))
 	}
 	return r, nil
 }
@@ -147,7 +149,7 @@ func (a *App) ChangeApp(key, verb string) error {
 	s.mu.Lock()
 	if s.job != nil {
 		s.mu.Unlock()
-		return errors.New("another app change is still running")
+		return errors.New(i18n.T("another app change is still running"))
 	}
 	s.job = &AppJob{Key: key, Verb: verb, Name: r.Name}
 	s.cancel = func() {
@@ -167,23 +169,30 @@ func (a *App) ChangeApp(key, verb string) error {
 	}()
 	a.emitJob()
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("the package tool could not be started. Update Ryoku, then try again: %w", err)
+		return fmt.Errorf(i18n.T("the package tool could not be started. Update Ryoku, then try again: %w"), err)
 	}
 	reason := a.followJob(stdout)
 	err = cmd.Wait()
 	switch {
 	case ctx.Err() != nil:
-		return errors.New("stopped. A step that had already started may still finish")
+		return errors.New(i18n.T("stopped. A step that had already started may still finish"))
 	case err == nil && reason == "":
 		if r.own && verb != "remove" && (r.ID == "ryotunes" || r.ID == "ryoport") {
 			_ = exec.Command("ryoku", "apps", "reconcile", r.ID).Run()
 		}
 		return nil
 	case reason == "" && strings.HasSuffix(args[0], "pkexec") && (cmd.ProcessState.ExitCode() == 126 || cmd.ProcessState.ExitCode() == 127):
-		return errors.New("the password prompt was closed or refused, so nothing changed")
+		return errors.New(i18n.T("the password prompt was closed or refused, so nothing changed"))
 	}
 	lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
-	return fmt.Errorf("%s could not %s: %.300s", r.Name, map[string]string{"remove": "be removed", "update": "be updated", "install": "be installed"}[verb], cmp.Or(reason, lines[len(lines)-1], "the package tool gave no reason"))
+	failed := i18n.T("%s could not be removed: %.300s")
+	switch verb {
+	case "update":
+		failed = i18n.T("%s could not be updated: %.300s")
+	case "install":
+		failed = i18n.T("%s could not be installed: %.300s")
+	}
+	return fmt.Errorf(failed, r.Name, cmp.Or(reason, lines[len(lines)-1], i18n.T("the package tool gave no reason")))
 }
 
 // followJob reads the progress events gpk and ryoku-host print and returns the
@@ -374,7 +383,7 @@ func (a *App) ClearAppCache(key string) error {
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("some of the cache could not be deleted. Close %s, then try again: %w", r.Name, err)
+		return fmt.Errorf(i18n.T("some of the cache could not be deleted. Close %s, then try again: %w"), r.Name, err)
 	}
 	return nil
 }

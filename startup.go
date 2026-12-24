@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type StartupEntry struct {
@@ -75,7 +77,7 @@ func (a *App) Startup() []StartupEntry {
 	entries := []StartupEntry{}
 	for _, command := range report.Commands {
 		fields := strings.Fields(command)
-		name := "Custom command"
+		name := i18n.T("Custom command")
 		if len(fields) > 0 && !strings.ContainsAny(fields[0], "=\"'`$") {
 			name = filepath.Base(fields[0])
 		}
@@ -100,9 +102,9 @@ func autostartEntries() []StartupEntry {
 	entries := []StartupEntry{}
 	seen := map[string]bool{}
 	for i, base := range autostartFolders() {
-		source := "System"
+		source := i18n.T("System")
 		if i == 0 {
-			source = "User"
+			source = i18n.T("User")
 		}
 		files, _ := os.ReadDir(base)
 		for _, f := range files {

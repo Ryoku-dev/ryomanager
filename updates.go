@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 //go:embed VERSION
@@ -36,7 +38,7 @@ func (a *App) Version() string {
 	if len(commit) >= 7 {
 		revision := commit[:7]
 		if modified {
-			revision += " + local changes"
+			revision = i18n.Tf("%s + local changes", revision)
 		}
 		return fmt.Sprintf("%s (%s)", v, revision)
 	}
@@ -65,7 +67,7 @@ func packageStatus(data []byte) (PackageStatus, error) {
 		Apps   []PackageStatus
 	}
 	if json.Unmarshal(data, &report) != nil || report.Schema != 1 {
-		return PackageStatus{}, errors.New("Ryoku returned an unreadable application list")
+		return PackageStatus{}, errors.New(i18n.T("Ryoku returned an unreadable application list"))
 	}
 	for _, p := range report.Apps {
 		if p.ID != "ryomanager" {
@@ -75,7 +77,7 @@ func packageStatus(data []byte) (PackageStatus, error) {
 		p.Packaged = packagedBuild
 		return p, nil
 	}
-	return PackageStatus{}, errors.New("RyoManager is missing from the Ryoku application catalogue")
+	return PackageStatus{}, errors.New(i18n.T("RyoManager is missing from the Ryoku application catalogue"))
 }
 
 func (a *App) CheckUpdate() (PackageStatus, error) {
@@ -83,7 +85,7 @@ func (a *App) CheckUpdate() (PackageStatus, error) {
 	defer cancel()
 	data, err := exec.CommandContext(ctx, "ryoku", "apps", "list", "--json").Output()
 	if err != nil {
-		return PackageStatus{}, fmt.Errorf("could not check the Ryoku repository: %w", err)
+		return PackageStatus{}, fmt.Errorf(i18n.T("could not check the Ryoku repository: %w"), err)
 	}
 	return packageStatus(data)
 }
@@ -92,7 +94,7 @@ var updateLock sync.Mutex
 
 func (a *App) Update() (PackageStatus, error) {
 	if !updateLock.TryLock() {
-		return PackageStatus{}, errors.New("an update is already running")
+		return PackageStatus{}, errors.New(i18n.T("an update is already running"))
 	}
 	defer updateLock.Unlock()
 	return updatePackage(a.CheckUpdate, func() error {
@@ -100,13 +102,13 @@ func (a *App) Update() (PackageStatus, error) {
 		if _, err := cmd.Output(); err != nil {
 			if failure, ok := err.(*exec.ExitError); ok {
 				if failure.ExitCode() == 126 || failure.ExitCode() == 130 {
-					return errors.New("update cancelled")
+					return errors.New(i18n.T("update cancelled"))
 				}
 				if detail := strings.TrimSpace(string(failure.Stderr)); detail != "" {
-					return fmt.Errorf("update failed: %.400s", detail)
+					return fmt.Errorf(i18n.T("update failed: %.400s"), detail)
 				}
 			}
-			return fmt.Errorf("could not complete the Ryoku package update: %w", err)
+			return fmt.Errorf(i18n.T("could not complete the Ryoku package update: %w"), err)
 		}
 		return nil
 	})
@@ -118,18 +120,18 @@ func updatePackage(check func() (PackageStatus, error), install func() error) (P
 		return before, err
 	}
 	if !before.Update {
-		return before, errors.New("there is no available package update to install")
+		return before, errors.New(i18n.T("there is no available package update to install"))
 	}
 	if err = install(); err != nil {
 		return before, err
 	}
 	after, err := check()
 	if err != nil {
-		return before, fmt.Errorf("could not verify the installed version: %w", err)
+		return before, fmt.Errorf(i18n.T("could not verify the installed version: %w"), err)
 	}
 	reached := after.Version == before.Latest || after.Version == after.Latest
 	if !reached || !after.Installed || after.Version == "" || after.Version == before.Version || after.Update {
-		return after, errors.New("the installed version did not reach the available version. Check for updates again")
+		return after, errors.New(i18n.T("the installed version did not reach the available version. Check for updates again"))
 	}
 	return after, nil
 }

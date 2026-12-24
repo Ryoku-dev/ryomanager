@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type Availability map[string]string
@@ -276,7 +278,7 @@ func readable(err error) string {
 	}
 	if cause != nil {
 		if text == cause.Error() {
-			text = "that did not work. Try again"
+			text = i18n.T("that did not work. Try again")
 		}
 		text = strings.TrimSuffix(text, ": "+cause.Error())
 	}

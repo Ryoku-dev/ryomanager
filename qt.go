@@ -4,7 +4,7 @@ package main
 #cgo pkg-config: Qt6Core Qt6Gui Qt6Qml Qt6Quick Qt6DBus
 #cgo CXXFLAGS: -std=c++17
 #include <stdlib.h>
-int runQt(char *page);
+int runQt(char *page, char *translations);
 void postReply(int id, char *json, char *error);
 void postEvent(char *name, char *json);
 */
@@ -14,6 +14,8 @@ import (
 	"context"
 	"encoding/json"
 	"unsafe"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 var window struct {
@@ -29,7 +31,11 @@ func runWindow(page string) int {
 	window.methods = uiMethods(window.app)
 	start := C.CString(page)
 	defer C.free(unsafe.Pointer(start))
-	status := C.runQt(start)
+	// an empty catalog marshals to {}, which leaves every string as written
+	table, _ := json.Marshal(i18n.Table())
+	translations := C.CString(string(table))
+	defer C.free(unsafe.Pointer(translations))
+	status := C.runQt(start, translations)
 	if window.cancel != nil {
 		window.cancel()
 		<-window.ready

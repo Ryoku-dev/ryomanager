@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type Volume struct {
@@ -106,14 +108,14 @@ func capacityReport() ([]Volume, error) {
 
 func openFolder(path string) error {
 	if !filepath.IsAbs(path) {
-		return errors.New("choose an absolute folder path")
+		return errors.New(i18n.T("choose an absolute folder path"))
 	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return err
 	}
 	if !info.IsDir() {
-		return errors.New("this folder is no longer available")
+		return errors.New(i18n.T("this folder is no longer available"))
 	}
 	cmd := exec.Command("xdg-open", filepath.Clean(path))
 	if err := cmd.Start(); err != nil {

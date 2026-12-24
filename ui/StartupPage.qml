@@ -49,18 +49,18 @@ PageView {
     RowLayout {
         Layout.fillWidth: true
         BodyText {
-            text: startup.busy ? "Reading startup settings…" : "Changes take effect when you next sign in."
+            text: startup.busy ? Lithic.tr("Reading startup settings…") : Lithic.tr("Changes take effect when you next sign in.")
             muted: true
         }
         Action {
             visible: !!startup.undo
             enabled: !startup.busy
-            text: "Undo"
+            text: Lithic.tr("Undo")
             glyph: "undo"
             onClicked: startup.save(startup.undo.method, startup.undo.args)
         }
         Action {
-            text: "Refresh"
+            text: Lithic.tr("Refresh")
             kind: "quiet"
             glyph: "refresh"
             enabled: !startup.busy
@@ -69,7 +69,7 @@ PageView {
     }
     BodyText {
         visible: !!startup.report && !startup.report.editable
-        text: "Ryoku startup commands and environment variables are unavailable in this session."
+        text: Lithic.tr("Ryoku startup commands and environment variables are unavailable in this session.")
         muted: true
     }
 
@@ -92,17 +92,17 @@ PageView {
                 title: block.variable ? modelData.key : appName || modelData
                 detail: block.variable ? modelData.value : appName ? modelData : ""
                 Action {
-                    text: "Edit"
+                    text: Lithic.tr("Edit")
                     kind: "quiet"
                     glyph: "edit"
-                    accessibleName: "Edit " + line.title
+                    accessibleName: Lithic.tr("Edit %1").arg(line.title)
                     onClicked: editor.begin(block.variable, line.index, line.modelData)
                 }
                 Action {
-                    text: "Remove"
+                    text: Lithic.tr("Remove")
                     kind: "quiet"
                     glyph: "delete"
-                    accessibleName: "Remove " + line.title
+                    accessibleName: Lithic.tr("Remove %1").arg(line.title)
                     onClicked: startup.update(block.variable, line.index)
                 }
             }
@@ -110,10 +110,10 @@ PageView {
         SettingRow {
             Layout.fillWidth: true
             first: !block.items.length
-            title: block.variable ? "New variable" : "New startup app"
-            detail: block.variable ? "Set a value for apps in your next session." : "Start an app or run a command at sign-in."
+            title: block.variable ? Lithic.tr("New variable") : Lithic.tr("New startup app")
+            detail: block.variable ? Lithic.tr("Set a value for apps in your next session.") : Lithic.tr("Start an app or run a command at sign-in.")
             Action {
-                text: block.variable ? "Add variable" : "Add app"
+                text: block.variable ? Lithic.tr("Add variable") : Lithic.tr("Add app")
                 glyph: "add"
                 onClicked: editor.begin(block.variable, block.items.length, null)
             }
@@ -122,7 +122,7 @@ PageView {
     SectionTitle {
         id: commands
         visible: !!startup.report?.editable
-        text: "Start at sign-in"
+        text: Lithic.tr("Start at sign-in")
         index: 1
         total: 3
     }
@@ -130,13 +130,13 @@ PageView {
 
     SectionTitle {
         id: autostart
-        text: "Autostart entries"
+        text: Lithic.tr("Autostart entries")
         index: startup.report?.editable ? 2 : 1
         total: startup.report?.editable ? 3 : 1
     }
     Panel {
         spacingInside: 0
-        BodyText { visible: !startup.busy && !startup.report?.entries?.length; muted: true; text: "No autostart entries found." }
+        BodyText { visible: !startup.busy && !startup.report?.entries?.length; muted: true; text: Lithic.tr("No autostart entries found.") }
         Repeater {
             model: startup.report?.entries || []
             SettingRow {
@@ -146,7 +146,7 @@ PageView {
                 first: index === 0
                 Layout.fillWidth: true
                 title: modelData.name || modelData.file
-                detail: modelData.source + "  ·  " + (modelData.foreign ? "Another desktop" : modelData.file)
+                detail: modelData.source + "  ·  " + (modelData.foreign ? Lithic.tr("Another desktop") : modelData.file)
                 Toggle {
                     visible: !entry.modelData.foreign
                     enabled: !startup.busy
@@ -163,7 +163,7 @@ PageView {
     SectionTitle {
         id: variables
         visible: !!startup.report?.editable
-        text: "Environment variables"
+        text: Lithic.tr("Environment variables")
         index: 3
         total: 3
     }
@@ -178,25 +178,26 @@ PageView {
         function begin(isVariable, index, item) {
             variable = isVariable
             position = index
-            title = (item === null ? "Add " : "Edit ") + (variable ? "variable" : "startup app")
+            title = item === null ? (variable ? Lithic.tr("Add variable") : Lithic.tr("Add startup app"))
+                : (variable ? Lithic.tr("Edit variable") : Lithic.tr("Edit startup app"))
             nameField.text = variable ? item?.key || "" : item || ""
             valueField.text = variable ? item?.value || "" : ""
             open()
         }
         onOpened: nameField.forceActiveFocus()
-        actions: [{text:"Cancel"}, {text:"Save", kind:"gold", enabled:variable ? /^[A-Za-z_]\w*$/.test(input) : !!input}]
+        actions: [{text:Lithic.tr("Cancel")}, {text:Lithic.tr("Save"), kind:"gold", enabled:variable ? /^[A-Za-z_]\w*$/.test(input) : !!input}]
         onActionTriggered: i => {
             if (i === 1) startup.update(variable, position, variable ? {key:input, value:valueField.text} : input)
         }
         ColumnLayout {
             width: parent.width
             spacing: 10
-            Field { id: nameField; label: editor.variable ? "Variable name" : "App or command" }
+            Field { id: nameField; label: editor.variable ? Lithic.tr("Variable name") : Lithic.tr("App or command") }
             BodyText {
                 visible: editor.variable
-                text: "Every application can read this variable after you sign in. Keep passwords and keys out of it."
+                text: Lithic.tr("Every application can read this variable after you sign in. Keep passwords and keys out of it.")
             }
-            Field { id: valueField; visible: editor.variable; label: "Value" }
+            Field { id: valueField; visible: editor.variable; label: Lithic.tr("Value") }
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: suggestions.count > 0

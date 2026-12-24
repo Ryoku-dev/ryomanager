@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type recorder struct {
@@ -166,7 +168,7 @@ func (a *App) Snapshot() Snapshot {
 
 func (r *recorder) available() error {
 	if r.db == nil {
-		return fmt.Errorf("history unavailable: %v", r.err)
+		return fmt.Errorf(i18n.T("history unavailable: %v"), r.err)
 	}
 	return nil
 }
@@ -187,7 +189,7 @@ func (a *App) History(period, metric string, end int64) (Timeline, error) {
 func (a *App) InspectFrame(at int64) (Frame, error) {
 	r := &a.history
 	if r.db == nil {
-		return Frame{}, errors.New("history unavailable")
+		return Frame{}, errors.New(i18n.T("history unavailable"))
 	}
 	return frameAt(r.db, at)
 }

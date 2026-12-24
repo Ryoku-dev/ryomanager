@@ -15,6 +15,8 @@ func init() {
 func main() {
 	page := startPage(os.Args[1:])
 	if page == "" && len(os.Args) > 1 || filepath.Base(os.Args[0]) == "ryoku-manager" {
+		// The command line is read by scripts and agents, so it stays in English.
+		os.Setenv("RYOKU_LANG", "en")
 		if err := cli(os.Args[1:], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

@@ -19,13 +19,15 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 // asRoot runs one fixed system tool behind the usual password prompt.
 func asRoot(stdin string, tool string, args ...string) (string, error) {
 	path, err := exec.LookPath(tool)
 	if err != nil {
-		return "", fmt.Errorf("%s is not installed", tool)
+		return "", fmt.Errorf(i18n.T("%s is not installed"), tool)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -34,7 +36,7 @@ func asRoot(stdin string, tool string, args ...string) (string, error) {
 	out, err := cmd.Output()
 	if failure, ok := err.(*exec.ExitError); ok {
 		if code := failure.ExitCode(); code == 126 || code == 127 {
-			return "", errors.New("the password prompt was closed or refused, so nothing changed")
+			return "", errors.New(i18n.T("the password prompt was closed or refused, so nothing changed"))
 		}
 		return "", fmt.Errorf("%s: %.300s", tool, strings.TrimSpace(string(failure.Stderr)))
 	}
@@ -46,14 +48,14 @@ func (a *App) CutConnection(protocol, local, remote string) error {
 	from, err1 := netip.ParseAddrPort(local)
 	to, err2 := netip.ParseAddrPort(remote)
 	if err1 != nil || err2 != nil || !strings.HasPrefix(protocol, "TCP") || to.Port() == 0 {
-		return errors.New("only an open TCP connection can be cut")
+		return errors.New(i18n.T("only an open TCP connection can be cut"))
 	}
 	out, err := asRoot("", "ss", "-K", "-H", "-n", "-t", "src", from.String(), "dst", to.String())
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(out) == "" {
-		return errors.New("that connection had already closed")
+		return errors.New(i18n.T("that connection had already closed"))
 	}
 	return nil
 }
@@ -62,11 +64,11 @@ func (a *App) CutConnection(protocol, local, remote string) error {
 func blockable(address string) (netip.Addr, error) {
 	ip, err := netip.ParseAddr(address)
 	if err != nil {
-		return ip, errors.New("that is not an IP address")
+		return ip, errors.New(i18n.T("that is not an IP address"))
 	}
 	ip = ip.Unmap().WithZone("")
 	if ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip == netip.MustParseAddr("255.255.255.255") {
-		return ip, errors.New("this computer needs that address to work")
+		return ip, errors.New(i18n.T("this computer needs that address to work"))
 	}
 	return ip, nil
 }
@@ -156,7 +158,7 @@ func (a *App) UnblockAddress(address string) ([]string, error) {
 		return list, err
 	}
 	if !slices.Contains(list, ip.String()) {
-		return list, errors.New("that address is not blocked")
+		return list, errors.New(i18n.T("that address is not blocked"))
 	}
 	if _, err := asRoot("", "nft", "delete", "element", "inet", "ryomanager", blockSet(ip), "{", ip.String(), "}"); err != nil {
 		return list, err
@@ -179,7 +181,7 @@ type ConnectionDetail struct {
 // Nothing leaves the computer for this.
 func (a *App) ConnectionProgram(pid int, start uint64) (ConnectionDetail, error) {
 	if actual, ok := processStartTime(pid); !ok || actual != start {
-		return ConnectionDetail{}, errors.New("that process has exited")
+		return ConnectionDetail{}, errors.New(i18n.T("that process has exited"))
 	}
 	p := readProgram(pid, "")
 	d := ConnectionDetail{Exe: p.exe, Command: strings.Join(p.args, " "), Parents: []string{}}
@@ -249,7 +251,7 @@ func (a *App) LookUpAddress(address string) (AddressDetail, error) {
 		return AddressDetail{}, err
 	}
 	if ip.IsPrivate() || sharedRange.Contains(ip) {
-		return AddressDetail{}, errors.New("this address belongs to your own network, so no registry lists it")
+		return AddressDetail{}, errors.New(i18n.T("this address belongs to your own network, so no registry lists it"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
@@ -262,11 +264,11 @@ func (a *App) LookUpAddress(address string) (AddressDetail, error) {
 	request.Header.Set("User-Agent", "address-lookup")
 	reply, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return AddressDetail{Names: names}, errors.New("the address registry did not answer. Check the connection, then try again")
+		return AddressDetail{Names: names}, errors.New(i18n.T("the address registry did not answer. Check the connection, then try again"))
 	}
 	defer reply.Body.Close()
 	if reply.StatusCode != http.StatusOK {
-		return AddressDetail{Names: names}, fmt.Errorf("the address registry has no answer for %s", ip)
+		return AddressDetail{Names: names}, fmt.Errorf(i18n.T("the address registry has no answer for %s"), ip)
 	}
 	data, err := io.ReadAll(io.LimitReader(reply.Body, 1<<20))
 	if err != nil {
@@ -306,7 +308,7 @@ func readRegistry(data []byte) (AddressDetail, error) {
 		Entities              []registryEntity
 	}
 	if err := json.Unmarshal(data, &reply); err != nil {
-		return AddressDetail{}, errors.New("the address registry sent an answer that could not be read")
+		return AddressDetail{}, errors.New(i18n.T("the address registry sent an answer that could not be read"))
 	}
 	out := AddressDetail{Network: cmp.Or(reply.Name, reply.Handle), Country: reply.Country}
 	var visit func([]registryEntity)

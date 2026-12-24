@@ -23,7 +23,7 @@ Item {
     activeFocusOnTab: true
     enabled: available
     Accessible.role: Accessible.Slider
-    Accessible.name: "Inspect recorded time"
+    Accessible.name: Lithic.tr("Inspect recorded time")
     Accessible.description: Qt.formatDateTime(new Date(selected), "MMM d, hh:mm:ss")
     Accessible.onIncreaseAction: move(cursor + 1)
     Accessible.onDecreaseAction: move(cursor - 1)
@@ -54,7 +54,7 @@ Item {
     Label {
         visible: !plot.available
         anchors.centerIn: parent
-        text: "No readings for this metric in this period."
+        text: Lithic.tr("No readings for this metric in this period.")
         ink: Lithic.fg2
     }
     Canvas {

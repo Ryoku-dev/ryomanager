@@ -77,7 +77,8 @@ PageView {
         const done = reason => {
             if (reason && !failure) failure = reason
             if (--remaining === 0)
-                complete(failure || (method === "SetPriority" ? "Priority updated." : "Sent " + arg + " request."))
+                complete(failure || (method === "SetPriority" ? Lithic.tr("Priority updated.")
+                    : arg === "resume" ? Lithic.tr("Sent resume request.") : Lithic.tr("Sent suspend request.")))
         }
         for (const m of targets)
             manager.call(method, [m.pid, m.startTime, arg], () => done(""), done)
@@ -89,17 +90,17 @@ PageView {
         const method = member ? "EndProcess" : "EndGroup"
         const confirmed = new Set(targets.map(m => Table.identity(group, m)))
         const name = member ? member.name + " (PID " + member.pid + ")"
-            : group.name + " (" + targets.length + (targets.length === 1 ? " process)" : " processes)")
-        manager.confirm((force ? "Force stop " : "End ") + name + "?",
-            force ? "The task will stop immediately. Any unsaved work will be lost."
-                  : "The task will be asked to exit. Save your work first.", () => {
+            : (targets.length === 1 ? Lithic.tr("%1 (%2 process)") : Lithic.tr("%1 (%2 processes)")).arg(group.name).arg(targets.length)
+        manager.confirm((force ? Lithic.tr("Force stop %1?") : Lithic.tr("End %1?")).arg(name),
+            force ? Lithic.tr("The task will stop immediately. Any unsaved work will be lost.")
+                  : Lithic.tr("The task will be asked to exit. Save your work first."), () => {
                 if (id !== identity || busy || locked) return
                 if (targets.some(m => !confirmed.has(Table.identity(group, m)))) {
-                    manager.notify("The group has new processes. Review the group before ending it.")
+                    manager.notify(Lithic.tr("The group has new processes. Review the group before ending it."))
                     return
                 }
                 busy = true
-                manager.call(method, args, () => complete(force ? "Force stop sent." : "End request sent."), complete)
+                manager.call(method, args, () => complete(force ? Lithic.tr("Force stop sent.") : Lithic.tr("End request sent.")), complete)
             })
     }
 
@@ -118,11 +119,11 @@ PageView {
             Label {
                 Layout.fillWidth: true
                 typeRole: "detail"
-                text: pane.lead ? "PID " + pane.lead.pid + " · " + (pane.member ? pane.lead.state :
-                    pane.targets.length + (pane.targets.length === 1 ? " process" : " processes")) : ""
+                text: pane.lead ? "PID " + pane.lead.pid + " · " + (pane.member ? Lithic.tr(pane.lead.state) :
+                    (pane.targets.length === 1 ? Lithic.tr("%1 process") : Lithic.tr("%1 processes")).arg(pane.targets.length)) : ""
             }
         }
-        IconPlaque { kind: "quiet"; accessibleName: "Close inspector"; glyph: "close"; onClicked: pane.choose(null, null) }
+        IconPlaque { kind: "quiet"; accessibleName: Lithic.tr("Close inspector"); glyph: "close"; onClicked: pane.choose(null, null) }
     }
 
     Flow {
@@ -130,36 +131,36 @@ PageView {
         spacing: 8
         enabled: !pane.busy
         Action {
-            text: pane.suspended ? "Resume" : "Suspend"
+            text: pane.suspended ? Lithic.tr("Resume") : Lithic.tr("Suspend")
             enabled: !pane.locked
             onClicked: pane.apply("SignalProcess", pane.suspended ? "resume" : "suspend")
         }
-        Action { text: "End task"; enabled: !pane.locked; onClicked: pane.requestEnd(false) }
-        Action { text: "Force stop"; enabled: !pane.locked; danger: true; onClicked: pane.requestEnd(true) }
+        Action { text: Lithic.tr("End task"); enabled: !pane.locked; onClicked: pane.requestEnd(false) }
+        Action { text: Lithic.tr("Force stop"); enabled: !pane.locked; danger: true; onClicked: pane.requestEnd(true) }
         Action {
-            text: "Open location"
+            text: Lithic.tr("Open location")
             kind: "quiet"
             glyph: "folder_open"
             enabled: !pane.locked && !!(pane.lead?.exe || pane.lead?.cwd)
             onClicked: manager.call("OpenLocation", [pane.lead.pid, pane.lead.startTime])
         }
         Action {
-            text: "Copy command"
+            text: Lithic.tr("Copy command")
             kind: "quiet"
             glyph: "content_copy"
             enabled: !!pane.lead?.command
             onClicked: {
                 manager.copy(pane.lead.command)
-                manager.notify("Command copied.")
+                manager.notify(Lithic.tr("Command copied."))
             }
         }
     }
     RowLayout {
         Layout.fillWidth: true
-        BodyText { text: "Nice value"; typeRole: "row" }
+        BodyText { text: Lithic.tr("Nice value"); typeRole: "row" }
         Stepper {
             id: priority
-            accessibleName: "Nice value"
+            accessibleName: Lithic.tr("Nice value")
             enabled: !pane.busy && !pane.locked
             from: -20
             to: 19
@@ -173,23 +174,23 @@ PageView {
     BodyText {
         typeRole: "detail"
         muted: true
-        text: pane.locked ? "Protected process. Changes are disabled."
-            : "Lower values give the task higher priority. Raising priority may require root."
+        text: pane.locked ? Lithic.tr("Protected process. Changes are disabled.")
+            : Lithic.tr("Lower values give the task higher priority. Raising priority may require root.")
     }
     Panel {
         title: "CPU  ·  " + F.percent(pane.item?.cpu)
         Chart { values: pane.samples }
         TaskFacts {
-            facts: [["Disk read", F.rate(pane.item?.diskRead)], ["Disk write", F.rate(pane.item?.diskWrite)],
-                ["GPU", F.percent(pane.item?.gpu)], ["Energy", pane.item?.energy.replace("-", " ")],
-                ["Connections", pane.item?.connections ?? "—"], ["Threads", pane.item?.threads]]
+            facts: [[Lithic.tr("Disk read"), F.rate(pane.item?.diskRead)], [Lithic.tr("Disk write"), F.rate(pane.item?.diskWrite)],
+                ["GPU", F.percent(pane.item?.gpu)], [Lithic.tr("Energy"), pane.item ? Lithic.tr(pane.item.energy.replace("-", " ")) : undefined],
+                [Lithic.tr("Connections"), pane.item?.connections ?? "—"], [Lithic.tr("Threads"), pane.item?.threads]]
         }
     }
     Panel {
-        title: "Memory"
+        title: Lithic.tr("Memory")
         BodyText {
-            text: F.bytes(pane.proportional ? pane.detail.memory : pane.item?.memory)
-                + " of " + F.bytes(manager.snapshot?.memory.total)
+            text: Lithic.tr("%1 of %2").arg(F.bytes(pane.proportional ? pane.detail.memory : pane.item?.memory))
+                .arg(F.bytes(manager.snapshot?.memory.total))
         }
         BladeMeter {
             Layout.fillWidth: true
@@ -198,14 +199,14 @@ PageView {
         TaskFacts {
             visible: !!pane.member
             facts: [["PSS", F.bytes(pane.proportional ? pane.detail.memory : null)],
-                ["Anonymous", F.bytes(pane.detail?.rssAnon)], ["File", F.bytes(pane.detail?.rssFile)],
-                ["Shared", F.bytes(pane.detail?.rssShmem)], ["Swap", F.bytes(pane.detail?.swap)]]
+                [Lithic.tr("Anonymous"), F.bytes(pane.detail?.rssAnon)], [Lithic.tr("File"), F.bytes(pane.detail?.rssFile)],
+                [Lithic.tr("Shared"), F.bytes(pane.detail?.rssShmem)], [Lithic.tr("Swap"), F.bytes(pane.detail?.swap)]]
         }
         BodyText {
             typeRole: "detail"
             muted: true
-            text: pane.member ? "The list shows private memory. PSS counts this process’s share of shared pages."
-                : "The group total uses private memory. Select a member to see its precise share of shared pages and counters."
+            text: pane.member ? Lithic.tr("The list shows private memory. PSS counts this process’s share of shared pages.")
+                : Lithic.tr("The group total uses private memory. Select a member to see its precise share of shared pages and counters.")
         }
         BodyText {
             visible: !!text
@@ -215,22 +216,22 @@ PageView {
     }
 
     Panel {
-        title: pane.member ? "Process" : "Group leader"
+        title: pane.member ? Lithic.tr("Process") : Lithic.tr("Group leader")
         TaskFacts {
-            facts: [["User", pane.lead?.user], ["Started", F.time((pane.lead?.startedAt || 0) * 1000)],
-                ["Uptime", pane.lead?.startedAt ? F.duration(Date.now() / 1000 - pane.lead.startedAt) : "—"],
-                ["Unit", pane.lead?.unit || "—"], ["Executable", pane.lead?.exe || "—"],
-                ["Working directory", pane.lead?.cwd || "—"], ["Command", pane.lead?.command || "—"],
-                ["Open files", pane.member ? F.number(pane.detail?.fds) : null],
-                ["Context switches", pane.member ? F.number(pane.detail?.ctxSwitches) : null],
-                ["OOM score", pane.member ? pane.detail?.oomScore ?? "—" : null],
-                ["Nice / priority", pane.lead ? pane.lead.nice + " / " + pane.lead.priority : ""],
-                ["Last CPU", pane.lead?.lastCpu ?? "—"]]
+            facts: [[Lithic.tr("User"), pane.lead?.user], [Lithic.tr("Started"), F.time((pane.lead?.startedAt || 0) * 1000)],
+                [Lithic.tr("Uptime"), pane.lead?.startedAt ? F.duration(Date.now() / 1000 - pane.lead.startedAt) : "—"],
+                [Lithic.tr("Unit"), pane.lead?.unit || "—"], [Lithic.tr("Executable"), pane.lead?.exe || "—"],
+                [Lithic.tr("Working directory"), pane.lead?.cwd || "—"], [Lithic.tr("Command"), pane.lead?.command || "—"],
+                [Lithic.tr("Open files"), pane.member ? F.number(pane.detail?.fds) : null],
+                [Lithic.tr("Context switches"), pane.member ? F.number(pane.detail?.ctxSwitches) : null],
+                [Lithic.tr("OOM score"), pane.member ? pane.detail?.oomScore ?? "—" : null],
+                [Lithic.tr("Nice / priority"), pane.lead ? pane.lead.nice + " / " + pane.lead.priority : ""],
+                [Lithic.tr("Last CPU"), pane.lead?.lastCpu ?? "—"]]
         }
     }
     Panel {
         visible: pane.windows.length > 0
-        title: "Windows  ·  " + pane.windows.length
+        title: Lithic.tr("Windows  ·  %1").arg(pane.windows.length)
         rows: true
         Repeater {
             model: pane.windows.length
@@ -246,7 +247,7 @@ PageView {
     }
     Panel {
         visible: !pane.member && pane.targets.length > 0
-        title: "Members  ·  " + pane.targets.length
+        title: Lithic.tr("Members  ·  %1").arg(pane.targets.length)
         rows: true
         TaskList {
             Layout.fillWidth: true

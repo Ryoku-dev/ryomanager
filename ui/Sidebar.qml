@@ -69,7 +69,7 @@ Rectangle {
             readonly property bool anyOpen: sidebar.opened.some(Boolean)
             small: true
             glyph: anyOpen ? "unfold_less" : "unfold_more"
-            accessibleName: anyOpen ? "Close every folder" : "Open every folder"
+            accessibleName: anyOpen ? Lithic.tr("Close every folder") : Lithic.tr("Open every folder")
             enabled: !sidebar.query
             onClicked: sidebar.opened = sidebar.opened.map(() => !anyOpen)
         }
@@ -81,8 +81,8 @@ Rectangle {
         y: head.y + head.height + (sidebar.engraved ? 2 : 4)
         width: sidebar.width - x * 2
         height: sidebar.engraved ? 36 : Math.min(44, implicitHeight)
-        placeholderText: "Search"
-        accessibleName: "Search pages and processes"
+        placeholderText: Lithic.tr("Search")
+        accessibleName: Lithic.tr("Search pages and processes")
         shortcutHint: "Ctrl K"
         selectByMouse: true
         onAccepted: if (results.currentItem) results.currentItem.open()
@@ -131,7 +131,7 @@ Rectangle {
                         expanded: branch.expanded
                         holdsSelection: branch.current && !expanded
                         numeral: Pages.pad(branch.index + 1)
-                        text: branch.modelData.name
+                        text: Lithic.tr(branch.modelData.name)
                         gloss: branch.modelData.gloss
                         glyph: branch.modelData.glyph
                         groupFirst: branch.index === 0
@@ -183,7 +183,7 @@ Rectangle {
                                         width: parent.width
                                         depth: 1
                                         groupLast: branch.index === folders.count - 1 && leaf.index === pages.count - 1
-                                        text: leaf.entry.name
+                                        text: Lithic.tr(leaf.entry.name)
                                         gloss: leaf.entry.gloss
                                         glyph: sidebar.engraved ? "" : leaf.entry.glyph
                                         selected: manager.pageIndex === leaf.modelData
@@ -244,11 +244,11 @@ Rectangle {
             required property var modelData
             width: results.width
             required property int index
-            text: modelData.name
+            text: modelData.group !== undefined ? modelData.name : Lithic.tr(modelData.name)
             glyph: modelData.glyph || "apps"
             groupFirst: index === 0
             groupLast: index === results.count - 1
-            trailing: modelData.parentName || ""
+            trailing: modelData.parentName ? Lithic.tr(modelData.parentName) : ""
             selected: ListView.isCurrentItem
             onClicked: open()
             onStepped: direction => direction > 0 ? results.incrementCurrentIndex() : results.decrementCurrentIndex()
@@ -261,7 +261,7 @@ Rectangle {
         Label {
             anchors.centerIn: parent
             visible: !results.count
-            text: "No matches"
+            text: Lithic.tr("No matches")
             inkRole: "fg3"
         }
     }
@@ -273,7 +273,7 @@ Rectangle {
         // a segment lines up with the tree's own
         x: manager.tone.segmented ? 0 : 4
         width: parent.width - 8 - x
-        text: "About"
+        text: Lithic.tr("About")
         glyph: "info"
         trailing: manager.version.split(" ")[0]
         selected: manager.page.key === "about"

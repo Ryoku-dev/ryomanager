@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 // systemFacts is what the system's own package manager says about its packages,
@@ -192,7 +194,7 @@ func (r appRecord) removal() (RemovalPlan, error) {
 		}
 		// gpk up to 0.7 cannot remove what `nix profile` or the Store added.
 		if r.Source == "nix" && slices.Contains(step.Command, "nix-env") && exists(os.Getenv("HOME")+"/.nix-profile/manifest.json") {
-			return out, fmt.Errorf("this gpk cannot remove %s from your Nix profile. Update Ryoku, then try again", r.Name)
+			return out, fmt.Errorf(i18n.T("this gpk cannot remove %s from your Nix profile. Update Ryoku, then try again"), r.Name)
 		}
 	}
 	slices.Sort(out.Needs)
@@ -201,7 +203,7 @@ func (r appRecord) removal() (RemovalPlan, error) {
 		return out, nil // the package manager itself has the last word
 	}
 	if err != nil || len(out.Files) == 0 {
-		return out, fmt.Errorf("could not find out which files belong to %s, so nothing was removed", r.Name)
+		return out, fmt.Errorf(i18n.T("could not find out which files belong to %s, so nothing was removed"), r.Name)
 	}
 	return out, r.ownsFiles(out.Files)
 }
@@ -240,7 +242,7 @@ func (r appRecord) ownsFiles(files []string) error {
 		if slices.Contains(sharedRoots, folder) || !slices.ContainsFunc(mine, func(name string) bool {
 			return name == key(folder) || len(name) > 2 && strings.HasPrefix(key(folder), name)
 		}) {
-			return fmt.Errorf("%s shares the folder %s with other programs, so RyoManager leaves it alone. Delete its files by hand", r.Name, file)
+			return fmt.Errorf(i18n.T("%s shares the folder %s with other programs, so RyoManager leaves it alone. Delete its files by hand"), r.Name, file)
 		}
 	}
 	return nil
@@ -251,7 +253,7 @@ func (r appRecord) ownsFiles(files []string) error {
 func (a *App) OpenStore() error {
 	cmd := exec.Command("ryostore-app")
 	if err := cmd.Start(); err != nil {
-		return errors.New("Ryostore is not installed")
+		return errors.New(i18n.T("Ryostore is not installed"))
 	}
 	go cmd.Wait()
 	return nil

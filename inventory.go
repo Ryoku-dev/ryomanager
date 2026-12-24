@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type appRecord struct {
@@ -191,7 +193,7 @@ func (a *App) readApplications(gpkFlags ...string) (AppInventory, error) {
 		catalogue.Apps = nil
 	}
 	if desktop.Data == nil && catalogue.Apps == nil && len(list.Data) == 0 {
-		return AppInventory{}, errors.New("neither gpk nor the Ryoku catalogue returned installed apps")
+		return AppInventory{}, errors.New(i18n.T("neither gpk nor the Ryoku catalogue returned installed apps"))
 	}
 	home, _ := os.UserHomeDir()
 	packages := tools(list.Data, facts, home)
@@ -228,7 +230,7 @@ func (inv AppInventory) summary() AppInventory {
 				*label = ""
 			}
 		}
-		app.Name = cmp.Or(app.Name, app.Package, "Local application")
+		app.Name = cmp.Or(app.Name, app.Package, i18n.T("Local application"))
 	}
 	return inv
 }

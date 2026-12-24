@@ -15,6 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/aethctl/ryomanager/i18n"
+
 	"golang.org/x/sys/unix"
 )
 
@@ -326,7 +328,7 @@ func (a *App) ScanFolder(id, path string) (FolderReport, error) {
 		path = home
 	}
 	if id == "" || !filepath.IsAbs(path) {
-		return FolderReport{}, errors.New("choose a folder to scan")
+		return FolderReport{}, errors.New(i18n.T("choose a folder to scan"))
 	}
 	path, err = filepath.EvalSymlinks(path)
 	if err != nil {
@@ -379,7 +381,7 @@ func (a *App) OpenScan(id, path string) (FolderReport, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if id == "" || id != s.id || s.tree == nil {
-		return FolderReport{}, errors.New("scan again to open this folder")
+		return FolderReport{}, errors.New(i18n.T("scan again to open this folder"))
 	}
 	return s.view(home, path)
 }
@@ -406,7 +408,7 @@ func (s *folderScan) find(path string) *scanNode {
 func (s *folderScan) view(home, path string) (FolderReport, error) {
 	n := s.find(path)
 	if n == nil {
-		return FolderReport{}, errors.New("that folder was not part of the scan")
+		return FolderReport{}, errors.New(i18n.T("that folder was not part of the scan"))
 	}
 	out := s.report
 	out.Path, out.Items = path, []FolderItem{}

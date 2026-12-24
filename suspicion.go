@@ -1,13 +1,14 @@
 package main
 
 import (
-	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 // Finding is one reason a connection stands out. An alert is something honest
@@ -36,6 +37,15 @@ var watchedPorts = map[uint16]string{
 	1337: "remote-control kits", 4444: "remote-control kits", 5554: "remote-control kits", 6666: "remote-control kits",
 	6667: "chat bots that take orders", 31337: "remote-control kits", 3333: "coin miners", 5555: "coin miners",
 	7777: "coin miners", 14433: "coin miners", 14444: "coin miners", 45560: "coin miners", 45700: "coin miners",
+}
+
+// One whole sentence for each kind of watched port, so it can be translated.
+var portUse = map[string]func(uint16) string{
+	"remote-control kits": func(p uint16) string { return i18n.Tf("Port %d is commonly used by remote-control kits.", p) },
+	"chat bots that take orders": func(p uint16) string {
+		return i18n.Tf("Port %d is commonly used by chat bots that take orders.", p)
+	},
+	"coin miners": func(p uint16) string { return i18n.Tf("Port %d is commonly used by coin miners.", p) },
 }
 
 func temporary(path string) bool {
@@ -101,39 +111,39 @@ func suspicion(c Connection, p program) []Finding {
 	shell := anyOf(exe, shells)
 	switch {
 	case strings.HasPrefix(exe, "/memfd:"):
-		alert("The program runs from memory and has no file on disk, so nothing is left to inspect.")
+		alert(i18n.T("The program runs from memory and has no file on disk, so nothing is left to inspect."))
 	case temporary(exe) && removed:
-		alert("The program started from a temporary folder and then deleted itself.")
+		alert(i18n.T("The program started from a temporary folder and then deleted itself."))
 	case temporary(exe):
-		alert("The program runs from a temporary folder, where installed software never lives.")
+		alert(i18n.T("The program runs from a temporary folder, where installed software never lives."))
 	}
 	if p.wired && (shell || anyOf(exe, interpreters)) && c.Reach != "open" {
-		alert("A command shell takes its input straight from this connection. That is how someone controls a computer remotely.")
+		alert(i18n.T("A command shell takes its input straight from this connection. That is how someone controls a computer remotely."))
 	}
 	if strings.HasPrefix(p.name, "[") || len(p.args) > 0 && strings.HasPrefix(p.args[0], "[") && strings.HasSuffix(p.args[0], "]") {
-		alert("The program disguises itself as part of the kernel.")
+		alert(i18n.T("The program disguises itself as part of the kernel."))
 	}
 	if temporary(p.preload) {
-		alert("Extra code from a temporary folder is loaded into this program.")
+		alert(i18n.T("Extra code from a temporary folder is loaded into this program."))
 	}
 	if (shell || anyOf(exe, interpreters)) && len(p.args) > 1 && temporary(p.args[1]) {
-		alert("It runs a script from a temporary folder: " + p.args[1])
+		alert(i18n.Tf("It runs a script from a temporary folder: %s", p.args[1]))
 	}
 	if p.writable {
-		alert("Any account on this computer can replace this program's file.")
+		alert(i18n.T("Any account on this computer can replace this program's file."))
 	}
 	if remote, err := netip.ParseAddrPort(c.Remote); err == nil && c.Reach == "internet" {
 		if who := watchedPorts[remote.Port()]; who != "" {
-			text := fmt.Sprintf("Port %d is commonly used by %s.", remote.Port(), who)
+			text := portUse[who](remote.Port())
 			if packaged(exe) {
 				notice(text)
 			} else {
-				alert(text + " The program was not installed by a package manager.")
+				alert(text + " " + i18n.T("The program was not installed by a package manager."))
 			}
 		}
 	}
 	if c.Reach == "open" && exe != "" && !packaged(exe) && c.State == "Listening" {
-		notice("Other devices can reach this port, and the program was not installed by a package manager.")
+		notice(i18n.T("Other devices can reach this port, and the program was not installed by a package manager."))
 	}
 	return out
 }

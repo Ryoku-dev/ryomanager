@@ -102,7 +102,7 @@ Item {
             Qt.callLater(reveal)
         } else {
             selection = ""
-            manager.notify("That process is no longer in the latest sample.")
+            manager.notify(Lithic.tr("That process is no longer in the latest sample."))
         }
     }
     Component.onCompleted: openTarget()
@@ -175,7 +175,7 @@ Item {
         id: heading
         required property string column
         readonly property string hintText: column === "memory"
-            ? "Private memory excludes shared file pages. Select a process for its proportional share (PSS)." : ""
+            ? Lithic.tr("Private memory excludes shared file pages. Select a process for its proportional share (PSS).") : ""
         HintArea { description: parent.hintText }
         readonly property var total: Table.total(manager.snapshot, column)
         height: 48
@@ -229,9 +229,9 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     selectByMouse: true
-                    accessibleName: "Search processes"
+                    accessibleName: Lithic.tr("Search processes")
                     shortcutHint: width > 375 ? "Ctrl F" : ""
-                    placeholderText: width > 305 ? "Name, command, PID or window" : "Filter processes"
+                    placeholderText: width > 305 ? Lithic.tr("Name, command, PID or window") : Lithic.tr("Filter processes")
                     onAccepted: {
                         list.forceActiveFocus()
                         page.cursor = page.rows.find(r => !r.section)?.id || ""
@@ -239,9 +239,9 @@ Item {
                     }
                 }
                 Choice {
-                    Accessible.name: "Group processes"
+                    Accessible.name: Lithic.tr("Group processes")
                     Layout.preferredWidth: 164
-                    options: ["By type", "Groups", "All processes", "Process tree"]
+                    options: [Lithic.tr("By type"), Lithic.tr("Groups"), Lithic.tr("All processes"), Lithic.tr("Process tree")]
                     currentIndex: page.view
                     onSelected: index => {
                         page.view = index
@@ -251,7 +251,7 @@ Item {
                 }
                 Action {
                     id: choose
-                    text: "Columns"
+                    text: Lithic.tr("Columns")
                     kind: "quiet"
                     glyph: workspace.width < 560 ? "" : "view_column"
                     onClicked: picker.toggle()
@@ -289,7 +289,7 @@ Item {
                                         model: Table.columns
                                         delegate: Toggle {
                                             required property var modelData
-                                            text: modelData.label
+                                            text: Lithic.tr(modelData.label)
                                             checked: page.columns.includes(modelData.key)
                                             onToggled: page.columns = page.toggle(page.columns, modelData.key)
                                         }
@@ -309,16 +309,16 @@ Item {
                 Layout.fillWidth: true
                 spacing: LithicTokens.space.s3
                 TaskHeading {
-                    title: page.view >= 2 ? "Tasks" : workspace.width < 565 ? "Groups" : "Process groups"
-                    count: page.projection.count + (workspace.width > 665
-                        ? " shown  ·  " + (manager.snapshot?.processCount ?? "—") + " processes" : "")
-                        + (workspace.width > 950 ? (manager.snapshot?.windowsSource === "shell" ? "  ·  Windows linked" : "  ·  Window data unavailable") : "")
+                    title: page.view >= 2 ? Lithic.tr("Tasks") : workspace.width < 565 ? Lithic.tr("Groups") : Lithic.tr("Process groups")
+                    count: (workspace.width > 665
+                        ? Lithic.tr("%1 shown  ·  %2 processes").arg(page.projection.count).arg(manager.snapshot?.processCount ?? "—") : String(page.projection.count))
+                        + (workspace.width > 950 ? "  ·  " + (manager.snapshot?.windowsSource === "shell" ? Lithic.tr("Windows linked") : Lithic.tr("Window data unavailable")) : "")
                 }
-                Label { visible: workspace.width > 805; text: "Sampling"; typeRole: "detail" }
+                Label { visible: workspace.width > 805; text: Lithic.tr("Sampling"); typeRole: "detail" }
                 Segmented {
-                    accessibleName: "Sampling interval"
+                    accessibleName: Lithic.tr("Sampling interval")
                     Layout.preferredWidth: Math.min(implicitWidth, workspace.width * 0.45)
-                    model: ["Live", "1 min", "3 min"]
+                    model: [Lithic.tr("Live"), Lithic.tr("1 min"), Lithic.tr("3 min")]
                     currentIndex: Math.max(0, [1000, 60000, 180000].indexOf(manager.interval))
                     onActivated: index => manager.interval = [1000, 60000, 180000][index]
                 }
@@ -333,12 +333,12 @@ Item {
                         clip: true
                         Row {
                             x: -list.contentX
-                            Heading { column: "name"; text: "Name"; width: page.nameWidth }
+                            Heading { column: "name"; text: Lithic.tr("Name"); width: page.nameWidth }
                             Repeater {
                                 model: page.shown
                                 delegate: Heading {
                                     required property var modelData
-                                    text: modelData.label
+                                    text: Lithic.tr(modelData.label)
                                     column: modelData.key
                                     width: modelData.width
                                 }
@@ -355,7 +355,7 @@ Item {
                         Keys.onPressed: event => page.navigate(event)
                         model: page.rows.length
                         loading: !manager.snapshot
-                        emptyMessage: manager.snapshot ? "No matching processes." : "Reading processes…"
+                        emptyMessage: manager.snapshot ? Lithic.tr("No matching processes.") : Lithic.tr("Reading processes…")
                         flickableDirection: Flickable.AutoFlickDirection
                         contentWidth: Math.max(width, page.nameWidth + page.metricsWidth + railWidth)
                         // only when the columns overflow: always there, the bar took the clicks on
@@ -378,7 +378,7 @@ Item {
                             height: section ? 42 : 60
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            text: !entry ? "" : section ? entry.section[0].toUpperCase() + entry.section.slice(1) + "  ·  " + entry.count
+                            text: !entry ? "" : section ? ({apps: Lithic.tr("Apps"), background: Lithic.tr("Background"), system: Lithic.tr("System")})[entry.section] + "  ·  " + entry.count
                                 : member ? member.name : group.name.replace(/\.(service|scope)$/i, "")
                             onClicked: {
                                 if (!entry) return
@@ -414,7 +414,7 @@ Item {
                                             small: true
                                             kind: "quiet"
                                             glyph: row.entry?.expanded ? "expand_more" : "chevron_right"
-                                            accessibleName: (row.entry?.expanded ? "Collapse " : "Expand ") + row.text
+                                            accessibleName: (row.entry?.expanded ? Lithic.tr("Collapse %1") : Lithic.tr("Expand %1")).arg(row.text)
                                             focusPolicy: Qt.NoFocus
                                             onClicked: page.expand(row.entry)
                                         }
@@ -474,7 +474,7 @@ Item {
                                             if (metric.text !== "—") return ""
                                             const reason = {disk: "io", read: "io", write: "io", gpu: "gpu.process",
                                                             connections: "connections", swap: "pss"}[key]
-                                            return manager.snapshot?.limits?.[reason] || "This reading is unavailable."
+                                            return manager.snapshot?.limits?.[reason] || Lithic.tr("This reading is unavailable.")
                                         }
                                         HintArea { description: parent.hintText }
                                         visible: !!row.group
@@ -489,7 +489,7 @@ Item {
                                             verticalAlignment: Text.AlignVCenter
                                             typeRole: "detail"
                                             numeric: true
-                                            ink: row.highlighted ? plane.titleInk : text === "zombie" ? Lithic.jasper
+                                            ink: row.highlighted ? plane.titleInk : text === Lithic.tr("zombie") ? Lithic.jasper
                                                 : parent.key === page.sortKey ? Lithic.fg : Lithic.fg2
                                             text: row.group ? Table.format(row.entry, parent.key) : ""
                                         }

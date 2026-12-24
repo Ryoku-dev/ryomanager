@@ -4,11 +4,12 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 func (a *App) ExportHistory(period string, end int64, path string) (string, error) {
@@ -17,7 +18,7 @@ func (a *App) ExportHistory(period string, end int64, path string) (string, erro
 		return "", err
 	}
 	if path == "" {
-		return "", errors.New("choose a file to save the readings")
+		return "", errors.New(i18n.T("choose a file to save the readings"))
 	}
 	dbPath, err := historyPath()
 	if err != nil {
@@ -30,7 +31,7 @@ func (a *App) ExportHistory(period string, end int64, path string) (string, erro
 	defer db.Close()
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if errors.Is(err, os.ErrExist) {
-		return "", errors.New("choose a new file name to save the readings")
+		return "", errors.New(i18n.T("choose a new file name to save the readings"))
 	}
 	if err != nil {
 		return "", err
@@ -40,7 +41,7 @@ func (a *App) ExportHistory(period string, end int64, path string) (string, erro
 		os.Remove(path)
 		return "", errors.Join(writeErr, err)
 	}
-	return fmt.Sprintf("Saved %d readings to %s", count, path), nil
+	return i18n.Tf("Saved %d readings to %s", count, path), nil
 }
 
 // Export unaggregated measurements, omitting app names and free-form event text.

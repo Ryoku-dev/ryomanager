@@ -17,7 +17,7 @@ ListView {
     readonly property bool busy: scanning || working.length > 0
     readonly property var trail: {
         if (!report) return []
-        const steps = [{path: report.root, name: report.root === "/" ? "This computer" : report.root}]
+        const steps = [{path: report.root, name: report.root === "/" ? Lithic.tr("This computer") : report.root}]
         for (const name of report.path.slice(report.root.length).split("/").filter(Boolean)) {
             steps.push({name, path: join(steps[steps.length - 1].path, name)})
         }
@@ -65,7 +65,7 @@ ListView {
 
     function open(path, keepView = false) {
         if (busy) return
-        working = "Reading folder…"
+        working = Lithic.tr("Reading folder…")
         manager.call("OpenScan", [request, path], result => {
             working = ""
             largest = keepView && largest && !!result.largest?.length
@@ -76,13 +76,13 @@ ListView {
 
     function moveToTrash(path, name, size) {
         const id = request
-        manager.confirm("Move " + name + " to Trash?",
-            path + " (" + F.bytes(size) + ") can be restored until you empty Trash.", () => {
+        manager.confirm(Lithic.tr("Move %1 to Trash?").arg(name),
+            Lithic.tr("%1 (%2) can be restored until you empty Trash.").arg(path).arg(F.bytes(size)), () => {
                 if (busy || request !== id) return
-                working = "Moving " + name + " to Trash…"
+                working = Lithic.tr("Moving %1 to Trash…").arg(name)
                 manager.call("TrashItem", [id, path], () => {
                     working = ""
-                    manager.notify(name + " is in Trash. Empty Trash to free its space.")
+                    manager.notify(Lithic.tr("%1 is in Trash. Empty Trash to free its space.").arg(name))
                     open(report.path, true)
                     measureTrash()
                 }, failure)
@@ -91,12 +91,12 @@ ListView {
 
     function emptyTrash() {
         const amount = F.bytes(trash.bytes)
-        manager.confirm("Empty Trash?", "All items in Trash will be permanently deleted, including " + amount + " on this computer.", () => {
+        manager.confirm(Lithic.tr("Empty Trash?"), Lithic.tr("All items in Trash will be permanently deleted, including %1 on this computer.").arg(amount), () => {
             if (busy) return
-            working = "Emptying Trash…"
+            working = Lithic.tr("Emptying Trash…")
             manager.call("EmptyTrash", [], () => {
                 working = ""
-                manager.notify("Trash is empty.")
+                manager.notify(Lithic.tr("Trash is empty."))
                 measureTrash()
             }, failure)
         })
@@ -112,7 +112,7 @@ ListView {
     }
     Dialogs.FolderDialog {
         id: chooser
-        title: "Choose a folder to scan"
+        title: Lithic.tr("Choose a folder to scan")
         onAccepted: {
             const path = manager.localPath(selectedFolder)
             if (path) root.scan(path)
@@ -142,24 +142,24 @@ ListView {
                     width: parent.width
                     stacked: true
                     first: true
-                    title: "Scan folders"
+                    title: Lithic.tr("Scan folders")
                     detail: !root.report && !root.scanning
-                        ? "Scans read sizes only. They stay on this file system, count hard links once and leave snapshots out." : ""
+                        ? Lithic.tr("Scans read sizes only. They stay on this file system, count hard links once and leave snapshots out.") : ""
                     Flow {
                         width: parent.width
                         spacing: root.space.s2
-                        Action { text: "Scan home"; glyph: "home"; enabled: !root.busy; onClicked: root.scan("") }
-                        Action { text: "This computer"; glyph: "computer"; enabled: !root.busy; onClicked: root.scan("/") }
-                        Action { text: "Choose folder"; glyph: "folder_open"; enabled: !root.busy; onClicked: chooser.open() }
+                        Action { text: Lithic.tr("Scan home"); glyph: "home"; enabled: !root.busy; onClicked: root.scan("") }
+                        Action { text: Lithic.tr("This computer"); glyph: "computer"; enabled: !root.busy; onClicked: root.scan("/") }
+                        Action { text: Lithic.tr("Choose folder"); glyph: "folder_open"; enabled: !root.busy; onClicked: chooser.open() }
                         Plaque {
                             kind: "quiet"
                             small: true
                             glyph: "stop"
-                            text: "Stop"
+                            text: Lithic.tr("Stop")
                             visible: root.scanning
                             onClicked: {
                                 root.cancel()
-                                manager.notify("The scan was stopped.")
+                                manager.notify(Lithic.tr("The scan was stopped."))
                             }
                         }
                     }
@@ -167,11 +167,11 @@ ListView {
                 SettingRow {
                     visible: !!root.trash?.items
                     width: parent.width
-                    title: "Trash"
-                    detail: root.trash ? F.bytes(root.trash.bytes) + " in " + F.number(root.trash.items)
-                        + (root.trash.items === 1 ? " item" : " items") : ""
+                    title: Lithic.tr("Trash")
+                    detail: root.trash ? (root.trash.items === 1 ? Lithic.tr("%1 in %2 item") : Lithic.tr("%1 in %2 items"))
+                        .arg(F.bytes(root.trash.bytes)).arg(F.number(root.trash.items)) : ""
                     Plaque {
-                        text: "Empty Trash"
+                        text: Lithic.tr("Empty Trash")
                         glyph: "delete"
                         enabled: !root.busy
                         kind: "quiet"
@@ -183,8 +183,8 @@ ListView {
         }
         BodyText {
             visible: root.busy
-            text: root.working || (root.progress ? F.number(root.progress.files) + " files · "
-                + F.bytes(root.progress.bytes) + " so far" : "Reading folders…")
+            text: root.working || (root.progress ? Lithic.tr("%1 files · %2 so far").arg(F.number(root.progress.files))
+                .arg(F.bytes(root.progress.bytes)) : Lithic.tr("Reading folders…"))
         }
         BladeProgress { Layout.fillWidth: true; visible: root.busy; active: visible; indeterminate: true }
         Label {
@@ -197,10 +197,10 @@ ListView {
         RowLayout {
             visible: !!root.report
             BodyText {
-                text: root.report ? F.bytes(root.report.bytes) + " · " + F.number(root.report.files)
-                    + " files · " + root.report.seconds.toFixed(1) + " s" : ""
+                text: root.report ? Lithic.tr("%1 · %2 files · %3 s").arg(F.bytes(root.report.bytes)).arg(F.number(root.report.files))
+                    .arg(root.report.seconds.toFixed(1)) : ""
             }
-            Plaque { kind: "quiet"; small: true; text: "Scan again"; glyph: "refresh"; enabled: !root.busy; onClicked: root.scan(root.report.root) }
+            Plaque { kind: "quiet"; small: true; text: Lithic.tr("Scan again"); glyph: "refresh"; enabled: !root.busy; onClicked: root.scan(root.report.root) }
         }
         Flow {
             id: pathBar
@@ -227,16 +227,16 @@ ListView {
             enabled: !root.busy
             spacing: 8
             Action {
-                text: "Back"
+                text: Lithic.tr("Back")
                 glyph: "arrow_back"
                 visible: root.trail.length > 1
                 onClicked: root.open(root.trail[root.trail.length - 2].path)
             }
-            Plaque { kind: "quiet"; small: true; glyph: "open_in_new"; text: "Open in Files"; onClicked: manager.call("OpenFolder", [root.report.path]) }
+            Plaque { kind: "quiet"; small: true; glyph: "open_in_new"; text: Lithic.tr("Open in Files"); onClicked: manager.call("OpenFolder", [root.report.path]) }
             Segmented {
                 visible: !!root.report?.largest?.length
-                accessibleName: "Folder contents"
-                model: ["Folders", "Largest files"]
+                accessibleName: Lithic.tr("Folder contents")
+                model: [Lithic.tr("Folders"), Lithic.tr("Largest files")]
                 Binding on currentIndex { value: root.largest ? 1 : 0 }
                 onActivated: index => root.largest = index === 1
             }
@@ -244,14 +244,14 @@ ListView {
         BodyText {
             visible: !!root.report?.volume && root.report.path === root.report.root
             muted: true
-            text: !visible ? "" : "The volume reports " + F.bytes(root.report.volume) + " in use. "
+            text: !visible ? "" : Lithic.tr("The volume reports %1 in use.").arg(F.bytes(root.report.volume)) + " "
                 + (root.report.bytes > root.report.volume
-                    ? "Compression and shared copies save space."
-                    : "The rest includes snapshots, file system records and folders only an administrator can read.")
+                    ? Lithic.tr("Compression and shared copies save space.")
+                    : Lithic.tr("The rest includes snapshots, file system records and folders only an administrator can read."))
         }
         GroupHeader {
             Layout.fillWidth: true
-            title: root.largest ? "Largest files" : "Folder contents"
+            title: root.largest ? Lithic.tr("Largest files") : Lithic.tr("Folder contents")
             count: root.rows.length
         }
     }
@@ -273,10 +273,11 @@ ListView {
                     readonly property string path: entry.path || root.join(root.report?.path || "", entry.name)
                     readonly property string name: path.slice(path.lastIndexOf("/") + 1)
                     readonly property string note: {
-                        const changed = "changed " + new Date(entry.modified).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
-                        if (entry.path) return (path.slice(0, path.lastIndexOf("/")) || "/") + " · " + changed
-                        if (!entry.directory) return "File, " + changed
-                        return F.number(entry.files) + " files" + (entry.skipped ? " · " + F.number(entry.skipped) + " unreadable" : "")
+                        const changed = new Date(entry.modified).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+                        if (entry.path) return Lithic.tr("%1 · changed %2").arg(path.slice(0, path.lastIndexOf("/")) || "/").arg(changed)
+                        if (!entry.directory) return Lithic.tr("File, changed %1").arg(changed)
+                        return entry.skipped ? Lithic.tr("%1 files · %2 unreadable").arg(F.number(entry.files)).arg(F.number(entry.skipped))
+                            : Lithic.tr("%1 files").arg(F.number(entry.files))
                     }
                     width: parent.width
                     first: index === 0
@@ -298,9 +299,9 @@ ListView {
                         Plaque {
                             kind: "quiet"
                             small: true
-                            text: "In use by"
+                            text: Lithic.tr("In use by")
                             glyph: "search"
-                            accessibleName: "Find apps using " + row.name
+                            accessibleName: Lithic.tr("Find apps using %1").arg(row.name)
                             onClicked: manager.navigate("files/" + row.path)
                         }
                         Plaque {
@@ -312,8 +313,8 @@ ListView {
                             Accessible.ignored: !row.entry.canTrash
                             enabled: !!row.entry.canTrash && !root.busy
                             glyph: "delete"
-                            text: "Trash"
-                            accessibleName: "Move " + row.name + " to Trash"
+                            text: Lithic.tr("Trash")
+                            accessibleName: Lithic.tr("Move %1 to Trash").arg(row.name)
                             onClicked: root.moveToTrash(row.path, row.name, row.entry.bytes)
                         }
                     }
@@ -326,15 +327,15 @@ ListView {
         x: 24
         width: root.width - 48
         Item { implicitHeight: root.space.s2 }
-        BodyText { visible: !!root.report && !root.rows.length; text: "No readable files or folders here." }
+        BodyText { visible: !!root.report && !root.rows.length; text: Lithic.tr("No readable files or folders here.") }
         BodyText {
             visible: !!root.report && !root.largest && root.report.entries > root.rows.length
-            text: visible ? "Showing the largest " + root.rows.length + " of " + F.number(root.report.entries) + " entries." : ""
+            text: visible ? Lithic.tr("Showing the largest %1 of %2 entries.").arg(root.rows.length).arg(F.number(root.report.entries)) : ""
             muted: true
         }
         BodyText {
             visible: !!root.report?.skipped
-            text: visible ? F.number(root.report.skipped) + " files or folders could not be read by your account." : ""
+            text: visible ? Lithic.tr("%1 files or folders could not be read by your account.").arg(F.number(root.report.skipped)) : ""
             muted: true
         }
         Item { implicitHeight: 24 }

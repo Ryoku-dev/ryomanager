@@ -53,7 +53,7 @@ Item {
                 hoverEnabled: true
                 focusPolicy: Qt.TabFocus
                 Accessible.role: Accessible.Button
-                Accessible.name: line.modelData.name
+                Accessible.name: Lithic.tr(line.modelData.name)
                 onActiveFocusChanged: if (activeFocus) root.tree.reveal(line)
                 onClicked: root.hub.chooseSection(line.index)
                 Keys.onReturnPressed: line.clicked()
@@ -104,7 +104,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: manager.tone.engraved ? 10 : manager.tone.navEdge + 12
                         anchors.verticalCenter: parent.verticalCenter
-                        text: line.modelData.name
+                        text: Lithic.tr(line.modelData.name)
                         typeRole: manager.tone.engraved ? "caption" : "detail"
                         ink: line.here ? (manager.tone.engraved ? Lithic.fg : Lithic.goldInk) : line.hovered ? Lithic.fg2 : manager.tone.engraved ? Lithic.fg3 : Lithic.fg2
                         font.weight: !line.here ? Font.Normal : manager.tone.engraved ? Font.DemiBold : Font.Medium

@@ -12,6 +12,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/aethctl/ryomanager/i18n"
+
 	"github.com/godbus/dbus/v5"
 )
 
@@ -34,10 +36,10 @@ var diskNameLimit = map[string]int{"ext4": 16, "vfat": 11, "exfat": 11, "ntfs": 
 
 func checkDiskName(name, fs string) error {
 	if strings.ContainsFunc(name, unicode.IsControl) || strings.ContainsAny(name, `/\`) {
-		return errors.New("a drive name cannot contain slashes or control characters")
+		return errors.New(i18n.T("a drive name cannot contain slashes or control characters"))
 	}
 	if limit := cmp.Or(diskNameLimit[fs], 16); len(name) > limit {
-		return fmt.Errorf("a %s name can be at most %d characters", strings.ToUpper(fs), limit)
+		return fmt.Errorf(i18n.T("a %s name can be at most %d characters"), strings.ToUpper(fs), limit)
 	}
 	return nil
 }
@@ -53,15 +55,15 @@ func diskError(err error) error {
 	}
 	switch name := strings.TrimPrefix(bus.Name, udName+".Error."); {
 	case strings.HasPrefix(name, "NotAuthorizedDismissed"):
-		return errors.New("the password prompt was closed, so nothing changed")
+		return errors.New(i18n.T("the password prompt was closed, so nothing changed"))
 	case strings.HasPrefix(name, "NotAuthorized"):
-		return errors.New("this change needs an administrator, so nothing changed")
+		return errors.New(i18n.T("this change needs an administrator, so nothing changed"))
 	case name == "DeviceBusy":
-		return errors.New("an app is still using this volume. Close it, or find it under Open files, then try again")
+		return errors.New(i18n.T("an app is still using this volume. Close it, or find it under Open files, then try again"))
 	}
 	text := strings.TrimSpace(bus.Error())
 	if strings.Contains(text, "Text file busy") {
-		return errors.New("the swap file is in the part being freed. Choose a larger size, or turn swap off first")
+		return errors.New(i18n.T("the swap file is in the part being freed. Choose a larger size, or turn swap off first"))
 	}
 	if len(text) > 400 {
 		text = text[:400] + "…"
@@ -99,7 +101,7 @@ func (w *diskWork) load() error {
 	list := diskList(w.objects, w.caps.resize, w.caps.check)
 	i := slices.IndexFunc(list, func(d Disk) bool { return d.ID == w.change.Disk })
 	if i < 0 {
-		return errors.New("that drive is no longer connected")
+		return errors.New(i18n.T("that drive is no longer connected"))
 	}
 	w.disk = list[i]
 	if w.change.Action == "eject" || w.change.Action == "setup" {
@@ -111,12 +113,12 @@ func (w *diskWork) load() error {
 			return nil
 		}
 	}
-	return errors.New("the drive changed since you opened it. Check the new layout, then try again")
+	return errors.New(i18n.T("the drive changed since you opened it. Check the new layout, then try again"))
 }
 
 func (a *App) ChangeDisk(change DiskChange) error {
 	if !a.disks.busy.TryLock() {
-		return errors.New("another drive change is still running")
+		return errors.New(i18n.T("another drive change is still running"))
 	}
 	defer a.disks.busy.Unlock()
 	conn, err := systemBus()
@@ -130,7 +132,7 @@ func (a *App) ChangeDisk(change DiskChange) error {
 		return err
 	}
 	if w.disk.ReadOnly && !slices.Contains([]string{"mount", "unmount", "eject"}, change.Action) {
-		return errors.New("this drive is read-only")
+		return errors.New(i18n.T("this drive is read-only"))
 	}
 	return diskError(w.run())
 }
@@ -138,10 +140,10 @@ func (a *App) ChangeDisk(change DiskChange) error {
 func (w *diskWork) run() error {
 	c, r := w.change, w.region
 	if r.System && slices.Contains([]string{"unmount", "letter", "rename", "format", "delete", "check", "repair"}, c.Action) {
-		return errors.New("Ryoku or another volume is running from here, so it stays as it is")
+		return errors.New(i18n.T("Ryoku or another volume is running from here, so it stays as it is"))
 	}
 	if c.Action != "create" && c.Action != "eject" && c.Action != "setup" && r.ID == "" {
-		return errors.New("choose a volume first")
+		return errors.New(i18n.T("choose a volume first"))
 	}
 	switch c.Action {
 	case "mount":
@@ -199,7 +201,7 @@ func (w *diskWork) offline(work func() error) error {
 
 func (w *diskWork) eject() error {
 	if w.disk.System {
-		return errors.New("Ryoku is running from this drive")
+		return errors.New(i18n.T("Ryoku is running from this drive"))
 	}
 	for _, r := range w.disk.Regions {
 		w.region = r
@@ -219,9 +221,9 @@ func (w *diskWork) eject() error {
 
 func (w *diskWork) check() error {
 	return w.offline(func() error {
-		verb, failed := "Filesystem.Check", "errors were found. Back up the files, then run Repair"
+		verb, failed := "Filesystem.Check", i18n.T("errors were found. Back up the files, then run Repair")
 		if w.change.Action == "repair" {
-			verb, failed = "Filesystem.Repair", "some errors could not be repaired. Back up the files, then format the volume"
+			verb, failed = "Filesystem.Repair", i18n.T("some errors could not be repaired. Back up the files, then format the volume")
 		}
 		var clean bool
 		if err := w.call(w.region.ID, verb, withOptions()).Store(&clean); err != nil {
@@ -236,7 +238,7 @@ func (w *diskWork) check() error {
 
 func (w *diskWork) rename() error {
 	if w.region.Kind != "volume" {
-		return errors.New("only a volume with a file system has a name")
+		return errors.New(i18n.T("only a volume with a file system has a name"))
 	}
 	name := strings.TrimSpace(w.change.Name)
 	if err := checkDiskName(name, w.region.FS); err != nil {
@@ -291,21 +293,21 @@ func caller() (*user.User, error) {
 // with an empty letter. Only entries this app made are ever replaced.
 func (w *diskWork) setLetter(letter string) error {
 	if w.region.Kind != "volume" {
-		return errors.New("only a volume with a file system can have a letter")
+		return errors.New(i18n.T("only a volume with a file system can have a letter"))
 	}
 	if letter != "" && letter != w.region.Letter && !slices.Contains(freeLetters(nil), letter) {
-		return errors.New("choose an unused letter from D to Z")
+		return errors.New(i18n.T("choose an unused letter from D to Z"))
 	}
 	p := w.objects[dbus.ObjectPath(w.region.ID)]
 	if prop[string](p, udBlock, "IdUUID") == "" {
-		return errors.New("this volume has no identifier, so a letter would not follow it")
+		return errors.New(i18n.T("this volume has no identifier, so a letter would not follow it"))
 	}
 	var old *configItem
 	for _, item := range fstabItems(p) {
 		if letterMount.MatchString(itemDir(item)) {
 			old = &item
 		} else {
-			return errors.New("this volume already has its own entry in /etc/fstab. Edit it there")
+			return errors.New(i18n.T("this volume already has its own entry in /etc/fstab. Edit it there"))
 		}
 	}
 	mounted := len(w.region.Mounts) > 0
@@ -340,7 +342,7 @@ func (w *diskWork) resize() error {
 		return nil
 	}
 	if target < r.Min || target > r.Max {
-		return fmt.Errorf("choose a size between %d and %d MiB", r.Min/mebibyte, r.Max/mebibyte)
+		return fmt.Errorf(i18n.T("choose a size between %d and %d MiB"), r.Min/mebibyte, r.Max/mebibyte)
 	}
 	shrink := target < r.Size
 	mode := w.caps.resize[r.FS].mode
@@ -375,7 +377,7 @@ func (w *diskWork) resize() error {
 	}
 	if mode&need == 0 {
 		if r.System {
-			return errors.New("this volume has to be unmounted to change size, and Ryoku is running from it")
+			return errors.New(i18n.T("this volume has to be unmounted to change size, and Ryoku is running from it"))
 		}
 		return w.offline(work)
 	}
@@ -402,11 +404,11 @@ func partitionType(table, fs string) string {
 func (w *diskWork) newVolume() (string, error) {
 	fs := w.change.FS
 	if !slices.Contains(w.caps.format, fs) {
-		return "", errors.New("the tools for that file system are not installed")
+		return "", errors.New(i18n.T("the tools for that file system are not installed"))
 	}
 	name := strings.TrimSpace(w.change.Name)
 	if w.change.Letter != "" && w.change.Letter != w.region.Letter && !slices.Contains(freeLetters(nil), w.change.Letter) {
-		return "", errors.New("choose an unused letter from D to Z")
+		return "", errors.New(i18n.T("choose an unused letter from D to Z"))
 	}
 	return name, checkDiskName(name, fs)
 }
@@ -426,7 +428,7 @@ func (w *diskWork) settle(id string) error {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return errors.New("the new volume has not appeared. Refresh the page")
+	return errors.New(i18n.T("the new volume has not appeared. Refresh the page"))
 }
 
 func (w *diskWork) finish(id string) error {
@@ -448,11 +450,11 @@ func (w *diskWork) create() error {
 		return err
 	}
 	if w.region.Kind != "free" {
-		return errors.New("choose unallocated space first")
+		return errors.New(i18n.T("choose unallocated space first"))
 	}
 	size := w.change.Target / mebibyte * mebibyte
 	if size < 64*mebibyte || size > w.region.Size {
-		return errors.New("choose a size that fits the unallocated space, 64 MiB or more")
+		return errors.New(i18n.T("choose a size that fits the unallocated space, 64 MiB or more"))
 	}
 	if w.disk.Table == "" {
 		if err := w.call(w.disk.ID, "Block.Format", "gpt", withOptions()).Err; err != nil {
@@ -477,7 +479,7 @@ func (w *diskWork) format() error {
 		return err
 	}
 	if w.region.Kind == "container" || w.region.Kind == "member" {
-		return errors.New("this area holds other volumes, so it cannot be formatted here")
+		return errors.New(i18n.T("this area holds other volumes, so it cannot be formatted here"))
 	}
 	if err := w.unmount(); err != nil {
 		return err
@@ -492,10 +494,10 @@ func (w *diskWork) format() error {
 
 func (w *diskWork) remove() error {
 	if w.objects[dbus.ObjectPath(w.region.ID)][udPart] == nil {
-		return errors.New("this volume fills the whole drive. Set up the drive again instead")
+		return errors.New(i18n.T("this volume fills the whole drive. Set up the drive again instead"))
 	}
 	if w.region.Kind == "container" || w.region.Kind == "member" {
-		return errors.New("this area holds other volumes, so it cannot be deleted here")
+		return errors.New(i18n.T("this area holds other volumes, so it cannot be deleted here"))
 	}
 	if err := w.unmount(); err != nil {
 		return err
@@ -506,7 +508,7 @@ func (w *diskWork) remove() error {
 // setup erases a whole drive and leaves one unallocated stretch on it.
 func (w *diskWork) setup() error {
 	if w.disk.System {
-		return errors.New("Ryoku is running from this drive")
+		return errors.New(i18n.T("Ryoku is running from this drive"))
 	}
 	for _, r := range w.disk.Regions {
 		w.region = r

@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aethctl/ryomanager/i18n"
+
 	"github.com/godbus/dbus/v5"
 )
 
@@ -111,7 +113,7 @@ type configItem struct {
 func systemBus() (*dbus.Conn, error) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		return nil, errors.New("the system bus is not available, so drives cannot be read")
+		return nil, errors.New(i18n.T("the system bus is not available, so drives cannot be read"))
 	}
 	return conn, nil
 }
@@ -120,7 +122,7 @@ func diskObjects(conn *dbus.Conn) (udObjects, error) {
 	out := udObjects{}
 	err := conn.Object(udName, udRoot).Call("org.freedesktop.DBus.ObjectManager.GetManagedObjects", 0).Store(&out)
 	if err != nil {
-		return nil, errors.New("UDisks is not running. Install udisks2 to manage drives")
+		return nil, errors.New(i18n.T("UDisks is not running. Install udisks2 to manage drives"))
 	}
 	return out, nil
 }
@@ -247,23 +249,23 @@ func region(p udProps, rules map[string]resizeRule, checks map[string]bool) Regi
 	rule, known := rules[r.FS]
 	switch {
 	case r.Kind == "locked":
-		r.Fixed = "Encrypted volumes keep their size here."
+		r.Fixed = i18n.T("Encrypted volumes keep their size here.")
 	case r.Kind != "volume":
-		r.Fixed = "This area has no file system that can be resized."
+		r.Fixed = i18n.T("This area has no file system that can be resized.")
 	case !isPart:
-		r.Fixed = "This volume fills the whole drive without a partition table."
+		r.Fixed = i18n.T("This volume fills the whole drive without a partition table.")
 	case prop[bool](p, udBlock, "ReadOnly"):
-		r.Fixed = "This drive is read-only."
+		r.Fixed = i18n.T("This drive is read-only.")
 	case !known || rule.mode == 0:
-		r.Fixed = "This file system cannot change size. Back up the files, then format the volume as another type."
+		r.Fixed = i18n.T("This file system cannot change size. Back up the files, then format the volume as another type.")
 	case rule.tool != "":
-		r.Fixed = "Install " + rule.tool + " to resize this volume."
+		r.Fixed = i18n.Tf("Install %s to resize this volume.", rule.tool)
 	case spans:
-		r.Fixed = "This Btrfs volume spans several drives."
+		r.Fixed = i18n.T("This Btrfs volume spans several drives.")
 	case len(r.Mounts) == 0:
-		r.Fixed = "Mount the volume first, so the space it needs can be read."
+		r.Fixed = i18n.T("Mount the volume first, so the space it needs can be read.")
 	case r.System && rule.mode&(onlineShrink|onlineGrow) == 0:
-		r.Fixed = "Resizing requires unmounting this volume. Ryoku is using it."
+		r.Fixed = i18n.T("Resizing requires unmounting this volume. Ryoku is using it.")
 	default:
 		if rule.mode&(onlineShrink|offlineShrink) != 0 && !(r.System && rule.mode&onlineShrink == 0) {
 			floor := shrinkFloor(r.Used)

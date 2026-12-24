@@ -11,6 +11,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 func homeFolder() (string, error) {
@@ -69,16 +71,16 @@ func (a *App) TrashItem(id, path string) error {
 	}
 	s.mu.Unlock()
 	if !valid {
-		return errors.New("scan this folder again before moving an item to Trash")
+		return errors.New(i18n.T("scan this folder again before moving an item to Trash"))
 	}
 	current, err := os.Lstat(path)
 	real, resolveErr := filepath.EvalSymlinks(path)
 	if err != nil || resolveErr != nil || real != path || !os.SameFile(before, current) ||
 		before.Sys().(*syscall.Stat_t).Ctim != current.Sys().(*syscall.Stat_t).Ctim {
-		return errors.New("the item changed since the scan. Scan again to review it")
+		return errors.New(i18n.T("the item changed since the scan. Scan again to review it"))
 	}
 	if err := gio("trash", "--", path); err != nil {
-		return fmt.Errorf("could not move the item to Trash. Check folder permissions and Trash support: %w", err)
+		return fmt.Errorf(i18n.T("could not move the item to Trash. Check folder permissions and Trash support: %w"), err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -121,7 +123,7 @@ func (a *App) Trash() (TrashReport, error) {
 
 func (a *App) EmptyTrash() error {
 	if err := gio("trash", "--empty"); err != nil {
-		return fmt.Errorf("Trash could not be emptied: %w", err)
+		return fmt.Errorf(i18n.T("Trash could not be emptied: %w"), err)
 	}
 	return nil
 }

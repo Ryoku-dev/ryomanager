@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type Service struct {
@@ -20,7 +22,7 @@ type Service struct {
 
 func systemctl(scope string, args ...string) ([]byte, error) {
 	if scope != "user" && scope != "system" {
-		return nil, errors.New("choose user or system services")
+		return nil, errors.New(i18n.T("choose user or system services"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -52,7 +54,7 @@ func (a *App) ManageService(unit, action string) error {
 		return err
 	}
 	if !slices.ContainsFunc(services, func(s Service) bool { return s.Unit == unit }) {
-		return errors.New("this user service is no longer loaded")
+		return errors.New(i18n.T("this user service is no longer loaded"))
 	}
 	_, err = systemctl("user", action, "--", unit)
 	return err

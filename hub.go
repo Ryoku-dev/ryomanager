@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os/exec"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 func readReport(dest any, program string, args ...string) error {
@@ -18,13 +20,13 @@ func readReportFor(limit time.Duration, dest any, program string, args ...string
 	defer cancel()
 	out, err := exec.CommandContext(ctx, program, args...).Output()
 	if ctx.Err() != nil {
-		return fmt.Errorf("%s took too long to respond", program)
+		return fmt.Errorf(i18n.T("%s took too long to respond"), program)
 	}
 	if err != nil {
-		return fmt.Errorf("%s is unavailable: %w", program, err)
+		return fmt.Errorf(i18n.T("%s is unavailable: %w"), program, err)
 	}
 	if err := json.Unmarshal(out, dest); err != nil {
-		return fmt.Errorf("could not read the report from %s: %w", program, err)
+		return fmt.Errorf(i18n.T("could not read the report from %s: %w"), program, err)
 	}
 	return nil
 }
@@ -38,7 +40,7 @@ func (a *App) OpenSettings(page string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	if err := exec.CommandContext(ctx, "ryoku-shell", "hub", "open", page).Run(); err != nil {
-		return fmt.Errorf("could not open Ryoku Settings: %w", err)
+		return fmt.Errorf(i18n.T("could not open Ryoku Settings: %w"), err)
 	}
 	return nil
 }

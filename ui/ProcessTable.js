@@ -1,15 +1,22 @@
 .import "Format.js" as F
+.import Lithic as L
+
+// marks a word for Words.qml; it is translated where it is shown
+function N(s) { return s }
 
 // One projection for the list, tree and both grouped views. Rows refer to a
 // single sample. Only selection identities survive the next sample.
 const categories = ["apps", "background", "system"]
+// process states and energy bands as the collector spells them
+const words = [N("running"), N("sleeping"), N("waiting"), N("zombie"), N("idle"), N("dead"), N("unknown"), N("Suspended"),
+    N("very low"), N("low"), N("moderate"), N("high"), N("very high"), N("none")]
 var columns = [
-    ["status", "Status", 86], ["cpu", "CPU", 74], ["memory", "Memory", 94],
-    ["disk", "Disk", 94], ["gpu", "GPU", 72], ["energy", "Energy", 94],
-    ["pid", "PID", 76], ["threads", "Threads", 86], ["user", "User", 116],
-    ["nice", "Nice", 64], ["started", "Started", 150], ["unit", "Unit", 182],
-    ["connections", "Connections", 124], ["swap", "Swap", 92], ["read", "Read/s", 94],
-    ["write", "Write/s", 94], ["command", "Command", 300]
+    ["status", N("Status"), 86], ["cpu", "CPU", 74], ["memory", N("Memory"), 94],
+    ["disk", N("Disk"), 94], ["gpu", "GPU", 72], ["energy", N("Energy"), 94],
+    ["pid", "PID", 76], ["threads", N("Threads"), 86], ["user", N("User"), 116],
+    ["nice", N("Nice"), 64], ["started", N("Started"), 150], ["unit", N("Unit"), 182],
+    ["connections", N("Connections"), 124], ["swap", N("Swap"), 92], ["read", N("Read/s"), 94],
+    ["write", N("Write/s"), 94], ["command", N("Command"), 300]
 ].map(c => ({key: c[0], label: c[1], width: c[2]}))
 
 function leader(group) {
@@ -47,8 +54,8 @@ function format(entry, key) {
     case "memory": case "swap": return F.bytes(v)
     case "disk": case "read": case "write": return F.rate(v)
     case "started": return Qt.formatDateTime(new Date(v * 1000), "MMM d hh:mm")
-    case "energy": return (entry.member || entry.group).energy.replace("-", " ")
-    case "status": return v === "stopped" ? "Suspended" : v
+    case "energy": return L.Lithic.tr((entry.member || entry.group).energy.replace("-", " "))
+    case "status": return L.Lithic.tr(v === "stopped" ? "Suspended" : v)
     default: return String(v)
     }
 }
@@ -81,9 +88,9 @@ function subtitle(entry) {
     const g = entry.group
     const parts = g.subtitle ? [g.subtitle] : []
     if (/\.(service|scope)$/i.test(g.name) && !g.subtitle.includes(g.name)) parts.push(g.name)
-    if (g.instances > 1) parts.push(g.instances + " instances")
+    if (g.instances > 1) parts.push(L.Lithic.tr("%1 instances").arg(g.instances))
     const zombies = g.members.filter(m => m.state === "zombie").length
-    if (zombies) parts.push(zombies + (zombies === 1 ? " zombie" : " zombies"))
+    if (zombies) parts.push((zombies === 1 ? L.Lithic.tr("%1 zombie") : L.Lithic.tr("%1 zombies")).arg(zombies))
     return parts.join(" · ")
 }
 

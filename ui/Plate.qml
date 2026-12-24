@@ -51,8 +51,8 @@ Item {
         anchors.top: image.bottom
         anchors.topMargin: 6
         width: parent.width
-        text: plate.about ? "Farnese Atlas, MANN Naples · photo Roberto De Martino · public domain"
-                          : "Colossus of Constantine, Musei Capitolini · photo Daderot · CC0"
+        text: plate.about ? Lithic.tr("Farnese Atlas, MANN Naples · photo Roberto De Martino · public domain")
+                          : Lithic.tr("Colossus of Constantine, Musei Capitolini · photo Daderot · CC0")
         typeRole: "monoSm"
         inkRole: "fg3"
         font.pixelSize: 9

@@ -161,6 +161,11 @@ Window {
         function onAppearanceChanged() { Lithic.reload() }
     }
     Component.onCompleted: {
+        // the desktop's catalog, from the host; empty in English and absent under the tests
+        if (typeof translations !== "undefined") {
+            const table = JSON.parse(translations)
+            Lithic.translator = s => table[s] || s
+        }
         navigate(initialPage || "system")
         if (!stage.item) navigate("system")
         call("Version", [], result => version = result)
@@ -208,7 +213,7 @@ Window {
             x: 24
             y: masthead.height + 4
             width: parent.width - 48
-            text: manager.page.name + (manager.page.key === "storage" ? "  /  " + manager.outline[manager.outlineIndex]?.name : "")
+            text: Lithic.tr(manager.page.name) + (manager.page.key === "storage" ? "  /  " + Lithic.tr(manager.outline[manager.outlineIndex]?.name) : "")
             typeRole: "sentence"
             font.pixelSize: manager.tone.engraved ? 32 : token.pixelSize
             lineHeight: manager.tone.engraved ? 40 : token.lineHeight
@@ -220,7 +225,7 @@ Window {
             y: pageHeading.visible ? pageHeading.y + pageHeading.height + 4 : masthead.height
             width: parent.width
             height: parent.height - y - 8
-            onStatusChanged: if (status === Loader.Error) manager.notify("Could not load " + manager.page.name)
+            onStatusChanged: if (status === Loader.Error) manager.notify(Lithic.tr("Could not load %1").arg(Lithic.tr(manager.page.name)))
             onLoaded: arrival.play()
             transform: Translate { id: stageShift }
             transformOrigin: Item.Top
@@ -303,7 +308,7 @@ Window {
         }
         onClosed: question.callback = null
         onOpened: if (input.visible) { input.forceActiveFocus(); input.selectAll() }
-        actions: [{text:"Cancel"}, {text:editing ? "Save" : "Confirm", kind:editing ? "gold" : "danger",
+        actions: [{text:Lithic.tr("Cancel")}, {text:editing ? Lithic.tr("Save") : Lithic.tr("Confirm"), kind:editing ? "gold" : "danger",
                                     enabled:!requiredText || input.text === requiredText}]
         onActionTriggered: index => {
             if (index !== 1 || (requiredText && input.text !== requiredText)) return
@@ -315,7 +320,7 @@ Window {
             width: parent.width
             spacing: 12
             BodyText { text: question.description; maximumLineCount: 10 }
-            BodyText { visible: !!question.requiredText; text: "Type “" + question.requiredText + "” to confirm." }
+            BodyText { visible: !!question.requiredText; text: Lithic.tr("Type “%1” to confirm.").arg(question.requiredText) }
             Field { id: input; visible: question.editing || !!question.requiredText }
         }
     }

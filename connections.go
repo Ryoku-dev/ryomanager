@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type Connection struct {
@@ -102,7 +104,7 @@ func (a *App) Connections() ([]Connection, error) {
 		}
 	}
 	if !available {
-		return nil, errors.New("socket tables are unavailable for this session")
+		return nil, errors.New(i18n.T("socket tables are unavailable for this session"))
 	}
 	return result, nil
 }

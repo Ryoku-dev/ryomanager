@@ -31,8 +31,8 @@ Dialog {
         if (region.letter && !available.includes(region.letter)) available.push(region.letter)
         return [""].concat(available.sort())
     }
-    readonly property string verb: ({"create": "Create volume", "resize": "Resize", "rename": "Rename",
-        "letter": "Set letter", "format": "Format"})[task]
+    readonly property string verb: ({"create": Lithic.tr("Create volume"), "resize": Lithic.tr("Resize"), "rename": Lithic.tr("Rename"),
+        "letter": Lithic.tr("Set letter"), "format": Lithic.tr("Format")})[task]
     property string letter: region.letter || (create || task === "letter" ? letters[1] || "" : "")
     property string fs: {
         const preferred = disk.removable ? ["exfat", "ext4"] : ["ext4", "btrfs"]
@@ -45,10 +45,10 @@ Dialog {
         if (!nameField.visible) return ""
         const limit = drives.filesystems[task === "rename" ? region.fs : fs]?.limit || 16
         const name = nameField.text.trim()
-        if (/[/\\\x00-\x1f\x7f-\x9f]/.test(name)) return "Leave out slashes and control characters."
+        if (/[/\\\x00-\x1f\x7f-\x9f]/.test(name)) return Lithic.tr("Leave out slashes and control characters.")
         // Linux measures the encoded label in bytes.
         if (encodeURIComponent(name).replace(/%[0-9A-F]{2}/g, "_").length > limit)
-            return "This file system allows at most " + limit + " bytes."
+            return Lithic.tr("This file system allows at most %1 bytes.").arg(limit)
         return ""
     }
     readonly property bool ready: !blocked && !nameError && (!sizing || (target >= minimum && target <= maximum))
@@ -95,9 +95,11 @@ Dialog {
 
     parent: QQ.Overlay.overlay
     dialogWidth: 560
-    title: blocked ? "Cannot resize " + subject : create ? "New volume" : task === "letter" ? "Drive letter for " + subject : verb + " " + subject + (format ? "?" : "")
-    actions: blocked ? (offerScan ? [{text: "Close"}, {text: "Find large files", kind: "gold"}] : [{text: "Close"}])
-                     : [{text: "Cancel"}, {text: verb, kind: format ? "danger" : "gold", enabled: ready}]
+    title: blocked ? Lithic.tr("Cannot resize %1").arg(subject) : create ? Lithic.tr("New volume")
+        : task === "letter" ? Lithic.tr("Drive letter for %1").arg(subject)
+        : ({"resize": Lithic.tr("Resize %1"), "rename": Lithic.tr("Rename %1"), "format": Lithic.tr("Format %1?")}[task] || "").arg(subject)
+    actions: blocked ? (offerScan ? [{text: Lithic.tr("Close")}, {text: Lithic.tr("Find large files"), kind: "gold"}] : [{text: Lithic.tr("Close")}])
+                     : [{text: Lithic.tr("Cancel")}, {text: verb, kind: format ? "danger" : "gold", enabled: ready}]
     onActionTriggered: index => {
         if (index === 1 && offerScan) drives.scanRequested(region.mounts[0])
         if (index !== 1 || !ready) return
@@ -133,18 +135,18 @@ Dialog {
                 text: {
                     switch (dialog.task) {
                     case "create":
-                        return (dialog.disk.table ? "" : "A partition table will be added first. ")
-                            + "The new volume will be formatted, named and opened on " + dialog.disk.device + "."
-                    case "rename": return "The new name appears in Files and here."
-                    case "letter": return "A drive letter opens the volume under /mnt/ at every restart."
-                    case "format": return "All files on " + dialog.region.device + " (" + F.bytes(dialog.region.size)
-                        + ") will be erased. This cannot be undone."
+                        return (dialog.disk.table ? "" : Lithic.tr("A partition table will be added first.") + " ")
+                            + Lithic.tr("The new volume will be formatted, named and opened on %1.").arg(dialog.disk.device)
+                    case "rename": return Lithic.tr("The new name appears in Files and here.")
+                    case "letter": return Lithic.tr("A drive letter opens the volume under /mnt/ at every restart.")
+                    case "format": return Lithic.tr("All files on %1 (%2) will be erased. This cannot be undone.")
+                        .arg(dialog.region.device).arg(F.bytes(dialog.region.size))
                     default:
                         if (dialog.blocked) return dialog.blocked
-                        if (!dialog.target) return "Enter a size within the range below."
-                        if (dialog.target && dialog.delta < 0) return "Frees " + F.bytes(-dialog.delta) + " as unallocated space."
-                        if (dialog.delta > 0) return "Adds " + F.bytes(dialog.delta) + " from the adjacent unallocated space."
-                        return "Choose the new volume size. Growing a volume requires unallocated space directly after it."
+                        if (!dialog.target) return Lithic.tr("Enter a size within the range below.")
+                        if (dialog.target && dialog.delta < 0) return Lithic.tr("Frees %1 as unallocated space.").arg(F.bytes(-dialog.delta))
+                        if (dialog.delta > 0) return Lithic.tr("Adds %1 from the adjacent unallocated space.").arg(F.bytes(dialog.delta))
+                        return Lithic.tr("Choose the new volume size. Growing a volume requires unallocated space directly after it.")
                     }
                 }
             }
@@ -160,7 +162,7 @@ Dialog {
                 Slider {
                     Layout.fillWidth: true
                     onActiveFocusChanged: if (activeFocus) body.reveal(this)
-                    accessibleName: "Volume size"
+                    accessibleName: Lithic.tr("Volume size")
                     from: dialog.minimum
                     to: dialog.maximum
                     stepSize: dialog.mib
@@ -174,7 +176,7 @@ Dialog {
                     id: sizeInput
                     objectName: "volumeSize"
                     Layout.preferredWidth: 128
-                    label: "Size in GiB"
+                    label: Lithic.tr("Size in GiB")
                     text: dialog.gibText(dialog.region.size)
                     inputMethodHints: Qt.ImhFormattedNumbersOnly
                     onTextEdited: dialog.sizeFromInput()
@@ -184,38 +186,38 @@ Dialog {
             BodyText {
                 visible: dialog.sizing
                 color: dialog.target ? Lithic.fg2 : Lithic.jasper
-                text: "Choose between " + dialog.gibText(dialog.minimum) + " and " + dialog.gibText(dialog.maximum) + " GiB."
-                    + (dialog.task === "resize" && dialog.region.offline ? " The volume will be closed. Save your work and close its files first." : "")
-                    + (dialog.task === "resize" && dialog.region.system ? " Keep this computer plugged in and back up important files." : "")
+                text: Lithic.tr("Choose between %1 and %2 GiB.").arg(dialog.gibText(dialog.minimum)).arg(dialog.gibText(dialog.maximum))
+                    + (dialog.task === "resize" && dialog.region.offline ? " " + Lithic.tr("The volume will be closed. Save your work and close its files first.") : "")
+                    + (dialog.task === "resize" && dialog.region.system ? " " + Lithic.tr("Keep this computer plugged in and back up important files.") : "")
             }
             TextField {
                 id: nameField
                 Layout.fillWidth: true
                 visible: dialog.create || dialog.format || dialog.task === "rename"
-                label: "Name"
-                placeholderText: "Games"
+                label: Lithic.tr("Name")
+                placeholderText: Lithic.tr("Games")
                 text: dialog.format || dialog.task === "rename" ? dialog.region.label : ""
                 errorText: dialog.nameError
                 onActiveFocusChanged: if (activeFocus) body.reveal(this)
             }
             RowLayout {
                 visible: dialog.create || dialog.format || dialog.task === "letter"
-                BodyText { text: "Drive letter" }
+                BodyText { text: Lithic.tr("Drive letter") }
                 Choice {
                     onActiveFocusChanged: if (activeFocus) body.reveal(this)
-                    Accessible.name: "Drive letter"
-                    options: dialog.letters.map(letter => letter ? letter + ":" : "No letter")
+                    Accessible.name: Lithic.tr("Drive letter")
+                    options: dialog.letters.map(letter => letter ? letter + ":" : Lithic.tr("No letter"))
                     currentIndex: dialog.letters.indexOf(dialog.letter)
                     onSelected: index => dialog.letter = dialog.letters[index]
                 }
             }
             RowLayout {
                 visible: dialog.create || dialog.format
-                BodyText { text: "File system" }
+                BodyText { text: Lithic.tr("File system") }
                 Choice {
                     Layout.preferredWidth: Math.min(310, form.width * 0.7)
                     onActiveFocusChanged: if (activeFocus) body.reveal(this)
-                    Accessible.name: "File system"
+                    Accessible.name: Lithic.tr("File system")
                     options: dialog.types.map(type => dialog.drives.filesystems[type]?.label || type)
                     currentIndex: dialog.types.indexOf(dialog.fs)
                     onSelected: index => dialog.fs = dialog.types[index]
@@ -226,12 +228,12 @@ Dialog {
                 muted: true
                 text: dialog.drives.filesystems[dialog.fs]?.help || ""
             }
-            BodyText { visible: dialog.format; text: "Type “" + dialog.requiredName + "” to confirm." }
+            BodyText { visible: dialog.format; text: Lithic.tr("Type “%1” to confirm.").arg(dialog.requiredName) }
             TextField {
                 id: typed
                 Layout.fillWidth: true
                 visible: dialog.format
-                placeholderText: "Volume name or device"
+                placeholderText: Lithic.tr("Volume name or device")
                 onActiveFocusChanged: if (activeFocus) body.contentY = Math.max(0, body.contentHeight - body.height)
             }
         }

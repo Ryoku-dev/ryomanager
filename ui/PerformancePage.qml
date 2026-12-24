@@ -18,14 +18,14 @@ PageView {
     property int cpuMode: 0
     readonly property var icons: new Map()
 
-    Waiting { Layout.fillWidth: true; active: !page.snapshot; text: "Reading hardware counters…" }
+    Waiting { Layout.fillWidth: true; active: !page.snapshot; text: Lithic.tr("Reading hardware counters…") }
     readonly property int visibleSections: 2 + (display?.fields.length ? 1 : 0) + (display?.rowTitle ? 1 : 0)
     readonly property string resourceName: selected?.label || ""
     onResourceNameChanged: contentY = 0
 
     SectionTitle {
         visible: !!page.display
-        text: page.resourceName + " activity"
+        text: Lithic.tr("%1 activity").arg(page.resourceName)
         index: 1
         total: page.visibleSections
     }
@@ -44,8 +44,8 @@ PageView {
             Segmented {
                 id: mode
                 visible: page.selected?.id === "cpu"
-                model: ["Overall", "User / kernel", "Logical CPUs"]
-                accessibleName: "Processor graph"
+                model: [Lithic.tr("Overall"), Lithic.tr("User / kernel"), Lithic.tr("Logical CPUs")]
+                accessibleName: Lithic.tr("Processor graph")
                 Layout.fillWidth: parent.columns === 1
                 Layout.minimumWidth: 0
                 currentIndex: page.cpuMode
@@ -110,7 +110,7 @@ PageView {
                         readonly property real size: !m ? 0 : [m.used, Math.max(0, m.available - m.free), m.free][index]
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
-                        BodyText { muted: true; text: ["In use", "Reclaimable", "Free"][index] }
+                        BodyText { muted: true; text: [Lithic.tr("In use"), Lithic.tr("Reclaimable"), Lithic.tr("Free")][index] }
                         BladeMeter {
                             Layout.fillWidth: true
                             value: m?.total ? size / m.total : 0
@@ -130,25 +130,25 @@ PageView {
                 typeRole: "detail"
                 numeric: true
                 readonly property real span: (page.snapshot?.timestampMs || 0) - (manager.samples[0]?.timestampMs || 0)
-                text: span > 0 ? F.duration(span / 1000) + " ago" : "First sample"
+                text: span > 0 ? Lithic.tr("%1 ago").arg(F.duration(span / 1000)) : Lithic.tr("First sample")
             }
             Label {
                 typeRole: "detail"
                 numeric: true
-                text: manager.samples.length + " samples · " + ((page.snapshot?.sampleMs || 0) / 1000).toFixed(1) + " s interval"
+                text: Lithic.tr("%1 samples · %2 s interval").arg(manager.samples.length).arg(((page.snapshot?.sampleMs || 0) / 1000).toFixed(1))
             }
             BodyText {
                 muted: true
                 typeRole: "detail"
                 horizontalAlignment: Text.AlignRight
-                text: "Now"
+                text: Lithic.tr("Now")
             }
         }
         BodyText { visible: !!text; typeRole: "detail"; muted: true; text: page.display?.note || "" }
     }
     SectionTitle {
         visible: !!page.display?.fields.length
-        text: "Details"
+        text: Lithic.tr("Details")
         index: 2
         total: page.visibleSections
     }
@@ -198,13 +198,13 @@ PageView {
         }
         BodyText {
             visible: !page.display?.rows.length
-            text: page.selected?.id === "thermals" ? "No supported temperature sensors." : "No mounted volumes."
+            text: page.selected?.id === "thermals" ? Lithic.tr("No supported temperature sensors.") : Lithic.tr("No mounted volumes.")
             muted: true
         }
     }
     SectionTitle {
         visible: !!page.display
-        text: page.selected?.id === "energy" ? "Energy impact" : "Top process groups"
+        text: page.selected?.id === "energy" ? Lithic.tr("Energy impact") : Lithic.tr("Top process groups")
         index: page.visibleSections
         total: page.visibleSections
     }
@@ -236,7 +236,7 @@ PageView {
         BodyText {
             visible: !page.display?.leaders.length
             muted: true
-            text: page.display?.why || "No per-process readings available."
+            text: page.display?.why || Lithic.tr("No per-process readings available.")
         }
     }
 }

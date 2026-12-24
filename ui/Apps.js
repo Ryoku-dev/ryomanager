@@ -1,36 +1,40 @@
 .pragma library
+.import Lithic as L
+
+// marks a word for Words.qml; it is translated where it is shown
+function N(s) { return s }
 
 // The names Ryostore uses for the same places.
 var sources = {
-    Ryoku: "Ryoku", pacman: "Your system (pacman)", dnf: "Your system (dnf)", xbps: "Your system (xbps)",
-    aur: "The AUR", flatpak: "Flathub", nix: "Nixpkgs", brew: "Homebrew", am: "AppImages (am)",
+    Ryoku: "Ryoku", pacman: N("Your system (pacman)"), dnf: N("Your system (dnf)"), xbps: N("Your system (xbps)"),
+    aur: N("The AUR"), flatpak: "Flathub", nix: "Nixpkgs", brew: "Homebrew", am: N("AppImages (am)"),
     npm: "npm", pnpm: "npm (pnpm)", bun: "npm (bun)", pip: "PyPI (pip)", pipx: "PyPI (pipx)", uv: "PyPI (uv)",
-    cargo: "crates.io (cargo)", go: "Go modules", gem: "RubyGems (gem)", composer: "Packagist (composer)",
-    mise: "mise", local: "Installed by hand", Local: "Installed by hand"
+    cargo: "crates.io (cargo)", go: N("Go modules"), gem: "RubyGems (gem)", composer: "Packagist (composer)",
+    mise: "mise", local: N("Installed by hand"), Local: N("Installed by hand")
 }
-function sourceName(key) { return sources[key] || key }
+function sourceName(key) { return L.Lithic.tr(sources[key] || key) }
 
 // In the order they are listed. Parts of the system wait behind their own filter.
 var kinds = [
-    {id: "ryoku", label: "Made for Ryoku"},
-    {id: "app", label: "Apps"},
-    {id: "tool", label: "Tools and packages"},
-    {id: "system", label: "Parts of the system"}
+    {id: "ryoku", label: N("Made for Ryoku")},
+    {id: "app", label: N("Apps")},
+    {id: "tool", label: N("Tools and packages")},
+    {id: "system", label: N("Parts of the system")}
 ]
 function kindOf(app) { return app.kind || "app" }
 
 function filters(apps) {
     const count = keep => apps.filter(keep).length
-    const all = [{id: "", label: "Everything", count: count(app => kindOf(app) !== "system")}]
-        .concat(kinds.map(kind => ({id: kind.id, label: kind.label, count: count(app => kindOf(app) === kind.id)})))
-        .concat([{id: "updates", label: "Ryoku updates", count: count(app => app.update)}])
+    const all = [{id: "", label: L.Lithic.tr("Everything"), count: count(app => kindOf(app) !== "system")}]
+        .concat(kinds.map(kind => ({id: kind.id, label: L.Lithic.tr(kind.label), count: count(app => kindOf(app) === kind.id)})))
+        .concat([{id: "updates", label: L.Lithic.tr("Ryoku updates"), count: count(app => app.update)}])
     return all.filter(option => !option.id || option.count)
 }
 
 function places(apps) {
     const counts = new Map()
     for (const app of apps) counts.set(app.source, (counts.get(app.source) || 0) + 1)
-    return [{id: "", label: "Anywhere", count: apps.length}].concat(Array.from(counts, ([id, count]) =>
+    return [{id: "", label: L.Lithic.tr("Anywhere"), count: apps.length}].concat(Array.from(counts, ([id, count]) =>
         ({id, label: sourceName(id), count})).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)))
 }
 
@@ -79,8 +83,8 @@ function shown(app, view) {
 
 var mib = 1024 * 1024
 var sizes = [
-    {label: "1 GiB or more", from: 1024 * mib}, {label: "100 MiB to 1 GiB", from: 100 * mib},
-    {label: "10 to 100 MiB", from: 10 * mib}, {label: "Under 10 MiB", from: 1}, {label: "Size unknown", from: 0}
+    {label: N("1 GiB or more"), from: 1024 * mib}, {label: N("100 MiB to 1 GiB"), from: 100 * mib},
+    {label: N("10 to 100 MiB"), from: 10 * mib}, {label: N("Under 10 MiB"), from: 1}, {label: N("Size unknown"), from: 0}
 ]
 
 // view: query, kind, source, byName, bySize. size(app) is what it takes up in all.
@@ -95,7 +99,7 @@ function groups(found, view, size) {
             : titles.length === 1 ? 0 : kinds.findIndex(kind => kind.id === kindOf(row.app))
         lists[at].push({app: row.app, rank: row.rank, size: bytes})
     }
-    return titles.map((title, i) => ({title, rows: lists[i].sort((a, b) =>
+    return titles.map((title, i) => ({title: L.Lithic.tr(title), rows: lists[i].sort((a, b) =>
         a.rank - b.rank || (view.byName ? 0 : b.size - a.size) || a.app.name.localeCompare(b.app.name))}))
         .filter(group => group.rows.length)
 }
@@ -107,11 +111,11 @@ var shared = ["Ryoku", "pacman", "aur", "dnf", "xbps"]
 function warning(app, files) {
     if (files.length) {
         const more = files.length - 6
-        return "No package manager installed " + app.name + ", so RyoManager deletes these itself:\n"
-            + files.slice(0, 6).join("\n") + (more > 0 ? "\nand " + more + " more" : "")
+        return L.Lithic.tr("No package manager installed %1, so RyoManager deletes these itself:").arg(app.name) + "\n"
+            + files.slice(0, 6).join("\n") + (more > 0 ? "\n" + L.Lithic.tr("and %1 more").arg(more) : "")
     }
     return (shared.includes(app.source)
-        ? "This uninstalls " + app.name + " for everyone on this computer and can ask for your password."
-        : "This uninstalls " + app.name + ", which came from " + sourceName(app.source) + ".")
-        + " Your settings and files stay."
+        ? L.Lithic.tr("This uninstalls %1 for everyone on this computer and can ask for your password.").arg(app.name)
+        : L.Lithic.tr("This uninstalls %1, which came from %2.").arg(app.name).arg(sourceName(app.source)))
+        + " " + L.Lithic.tr("Your settings and files stay.")
 }

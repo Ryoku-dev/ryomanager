@@ -12,6 +12,8 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 const retention = 30 * 24 * time.Hour
@@ -134,11 +136,11 @@ func readPoint(row interface{ Scan(...any) error }) (Reading, error) {
 func frameAt(db *sql.DB, at int64) (Frame, error) {
 	var f Frame
 	if at < time.Now().Add(-retention).UnixMilli() {
-		return f, errors.New("sample is outside the retained history")
+		return f, errors.New(i18n.T("sample is outside the retained history"))
 	}
 	r, err := readPoint(db.QueryRow("SELECT * FROM samples WHERE time=?", at))
 	if errors.Is(err, sql.ErrNoRows) {
-		return f, errors.New("no sample at that time")
+		return f, errors.New(i18n.T("no sample at that time"))
 	}
 	if err != nil {
 		return f, err

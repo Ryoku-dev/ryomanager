@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type Owner struct {
@@ -55,7 +57,7 @@ func visitHandles(includePaths bool, visit func(Owner, string)) error {
 
 func (a *App) FileUsers(path string) ([]Owner, error) {
 	if !filepath.IsAbs(path) {
-		return nil, errors.New("choose a file or folder with an absolute path")
+		return nil, errors.New(i18n.T("choose a file or folder with an absolute path"))
 	}
 	target, err := filepath.EvalSymlinks(path)
 	if err != nil {

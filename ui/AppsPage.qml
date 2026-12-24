@@ -145,7 +145,7 @@ ListView {
         manager.call(clear ? "ClearAppCache" : "ChangeApp", clear ? [app.key] : [app.key, "remove"], () => {
             changing = false
             pendingKey = ""
-            manager.notify(clear ? app.name + " has an empty cache." : app.name + " is removed.")
+            manager.notify((clear ? Lithic.tr("%1 has an empty cache.") : Lithic.tr("%1 is removed.")).arg(app.name))
             if (clear) {
                 measure()
                 return
@@ -169,11 +169,13 @@ ListView {
             const needs = plan.needs
             if (needs.length) {
                 blockedKey = app.key
-                blockedReason = needs.slice(0, 5).join(", ") + (needs.length > 5 ? " and " + (needs.length - 5) + " more" : "")
-                    + (needs.length === 1 ? " needs " : " need ") + app.name + ". Remove " + (needs.length === 1 ? "it" : "them") + " first."
+                const listed = needs.slice(0, 5).join(", ")
+                const others = needs.length > 5 ? Lithic.tr("%1 and %2 more").arg(listed).arg(needs.length - 5) : listed
+                blockedReason = (needs.length === 1 ? Lithic.tr("%1 needs %2. Remove it first.")
+                    : Lithic.tr("%1 need %2. Remove them first.")).arg(others).arg(app.name)
                 return
             }
-            manager.confirm("Remove " + app.name + "?", Apps.warning(app, plan.files), () => change(app, false))
+            manager.confirm(Lithic.tr("Remove %1?").arg(app.name), Apps.warning(app, plan.files), () => change(app, false))
         }, failed)
     }
 
@@ -211,8 +213,9 @@ ListView {
             ColumnLayout {
                 Layout.fillWidth: true
                 BodyText {
-                    text: root.job ? ({"remove": "Removing ", "install": "Installing ", "update": "Updating "}[root.job.verb] || "")
-                        + root.job.name + " · " + (root.job.step || "Waiting for the package manager…") : ""
+                    text: root.job ? ({"remove": Lithic.tr("Removing %1 · %2"), "install": Lithic.tr("Installing %1 · %2"),
+                        "update": Lithic.tr("Updating %1 · %2")}[root.job.verb] || "%1 · %2")
+                        .arg(root.job.name).arg(root.job.step || Lithic.tr("Waiting for the package manager…")) : ""
                     typeRole: "detail"
                 }
                 BladeProgress {
@@ -226,7 +229,7 @@ ListView {
                 kind: "quiet"
                 small: true
                 glyph: "close"
-                text: "Cancel"
+                text: Lithic.tr("Cancel")
                 onClicked: manager.call("CancelAppChange", [])
             }
         }
@@ -297,15 +300,15 @@ ListView {
                     columns: head.narrow ? 2 : 4
                     columnSpacing: LithicTokens.space.s5
                     rowSpacing: LithicTokens.space.s3
-                    Reading { Layout.fillWidth: true; caption: "Apps and tools"; value: F.number(root.own.length) }
-                    Reading { Layout.fillWidth: true; caption: "Their files"; value: F.bytes(root.own.reduce((sum, app) => sum + app.bytes, 0)) }
-                    Reading { Layout.fillWidth: true; caption: "Your data"; value: root.measuring ? "…" : F.bytes(root.dataBytes) }
-                    Reading { Layout.fillWidth: true; caption: "Cache"; value: root.measuring ? "…" : F.bytes(root.cacheBytes) }
+                    Reading { Layout.fillWidth: true; caption: Lithic.tr("Apps and tools"); value: F.number(root.own.length) }
+                    Reading { Layout.fillWidth: true; caption: Lithic.tr("Their files"); value: F.bytes(root.own.reduce((sum, app) => sum + app.bytes, 0)) }
+                    Reading { Layout.fillWidth: true; caption: Lithic.tr("Your data"); value: root.measuring ? "…" : F.bytes(root.dataBytes) }
+                    Reading { Layout.fillWidth: true; caption: Lithic.tr("Cache"); value: root.measuring ? "…" : F.bytes(root.cacheBytes) }
                 }
                 Plaque {
                     kind: "quiet"
                     small: true
-                    text: "Refresh"
+                    text: Lithic.tr("Refresh")
                     glyph: "refresh"
                     busy: root.busy
                     enabled: !root.busy && root.idle
@@ -319,15 +322,15 @@ ListView {
             Layout.topMargin: LithicTokens.space.s4
             Working { active: root.busy; visible: active }
             BodyText {
-                text: root.busy ? "Looking for everything installed here…" : "Could not read what is installed."
+                text: root.busy ? Lithic.tr("Looking for everything installed here…") : Lithic.tr("Could not read what is installed.")
                 muted: true
             }
-            Plaque { visible: !root.busy; kind: "tonal"; glyph: "refresh"; text: "Retry"; onClicked: root.refresh() }
+            Plaque { visible: !root.busy; kind: "tonal"; glyph: "refresh"; text: Lithic.tr("Retry"); onClicked: root.refresh() }
         }
         BodyText {
             visible: !!root.inventory?.partial
             muted: true
-            text: "Not every package manager answered, so something may be missing here."
+            text: Lithic.tr("Not every package manager answered, so something may be missing here.")
         }
         RowLayout {
             visible: !!root.inventory
@@ -338,8 +341,8 @@ ListView {
                 objectName: "appFilter"
                 Layout.fillWidth: true
                 Layout.minimumWidth: 100
-                placeholderText: "Find an app, tool or package"
-                accessibleName: "Find an app, tool or package"
+                placeholderText: Lithic.tr("Find an app, tool or package")
+                accessibleName: Lithic.tr("Find an app, tool or package")
                 onTextChanged: root.query = text
             }
             Shortcut {
@@ -350,10 +353,10 @@ ListView {
                     find.selectAll()
                 }
             }
-            Label { text: "From"; typeRole: "detail"; inkRole: "fg2" }
+            Label { text: Lithic.tr("From"); typeRole: "detail"; inkRole: "fg2" }
             Choice {
                 Layout.preferredWidth: Math.max(implicitWidth, 230)
-                Accessible.name: "Where it came from"
+                Accessible.name: Lithic.tr("Where it came from")
                 options: root.places.map(option => option.label + "  " + option.count)
                 Binding on currentIndex { value: root.placeIndex }
                 onSelected: index => root.source = root.places[index].id
@@ -362,7 +365,7 @@ ListView {
         Filters {
             id: filters
             visible: !!root.inventory && implicitWidth <= head.width
-            accessibleName: "What to show"
+            accessibleName: Lithic.tr("What to show")
             model: root.kinds
             Binding on currentIndex { value: root.kindIndex }
             onActivated: index => root.kind = root.kinds[index].id
@@ -376,7 +379,7 @@ ListView {
             Choice {
                 visible: !filters.visible
                 Layout.preferredWidth: Math.max(implicitWidth, 230)
-                Accessible.name: "What to show"
+                Accessible.name: Lithic.tr("What to show")
                 options: root.kinds.map(option => option.label + "  " + option.count)
                 Binding on currentIndex { value: root.kindIndex }
                 onSelected: index => root.kind = root.kinds[index].id
@@ -385,23 +388,23 @@ ListView {
                 Layout.fillWidth: true
                 spacing: LithicTokens.space.s3
                 Segmented {
-                    accessibleName: "Sort"
-                    model: ["Largest first", "A to Z"]
+                    accessibleName: Lithic.tr("Sort")
+                    model: [Lithic.tr("Largest first"), Lithic.tr("A to Z")]
                     currentIndex: root.byName ? 1 : 0
                     onActivated: index => root.byName = index === 1
                 }
                 Item { Layout.fillWidth: true }
-                Label { text: "Group by size"; typeRole: "detail" }
+                Label { text: Lithic.tr("Group by size"); typeRole: "detail" }
                 Toggle {
                     checked: root.bySize
-                    Accessible.name: "Group by size"
+                    Accessible.name: Lithic.tr("Group by size")
                     onToggled: root.bySize = checked
                 }
             }
         }
         BodyText {
             visible: !!root.inventory && !root.shown
-            text: root.query.trim() ? "Nothing here matches “" + root.query.trim() + "”." : "Nothing installed matches these filters."
+            text: root.query.trim() ? Lithic.tr("Nothing here matches “%1”.").arg(root.query.trim()) : Lithic.tr("Nothing installed matches these filters.")
             muted: true
         }
         Plaque {
@@ -409,7 +412,8 @@ ListView {
             kind: "tonal"
             small: true
             glyph: "filter_alt_off"
-            text: "Show " + root.elsewhere + (root.shown ? " more" : "") + (root.elsewhere === 1 ? " match" : " matches") + " outside these filters"
+            text: (root.shown ? (root.elsewhere === 1 ? Lithic.tr("Show %1 more match outside these filters") : Lithic.tr("Show %1 more matches outside these filters"))
+                : (root.elsewhere === 1 ? Lithic.tr("Show %1 match outside these filters") : Lithic.tr("Show %1 matches outside these filters"))).arg(root.elsewhere)
             onClicked: root.kind = root.source = ""
         }
         Item { implicitHeight: 1 }
@@ -456,13 +460,13 @@ ListView {
             Plaque {
                 kind: "quiet"
                 glyph: "storefront"
-                text: "Find new apps in Ryostore"
+                text: Lithic.tr("Find new apps in Ryostore")
                 onClicked: manager.call("OpenStore", [])
             }
             Plaque {
                 kind: "quiet"
                 glyph: "open_in_new"
-                text: "Open Ryoku apps in Settings"
+                text: Lithic.tr("Open Ryoku apps in Settings")
                 onClicked: manager.call("OpenSettings", ["ryoku-apps"])
             }
         }

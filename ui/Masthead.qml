@@ -18,7 +18,7 @@ Item {
         x: 8
         anchors.verticalCenter: parent.verticalCenter
         glyph: "menu"
-        accessibleName: "Open navigation"
+        accessibleName: Lithic.tr("Open navigation")
         visible: !manager.wide
         onClicked: manager.focusSearch()
     }
@@ -37,7 +37,7 @@ Item {
             font.letterSpacing: 0.8
         }
         Label {
-            text: root.category + "  /  " + manager.page.name
+            text: (root.folder ? Lithic.tr(root.category) : root.category) + "  /  " + Lithic.tr(manager.page.name)
             typeRole: root.engraved ? "monoSm" : "detail"
             inkRole: "fg2"
             stamp: true
@@ -53,7 +53,7 @@ Item {
         Item { Layout.fillWidth: true }
         Label {
             visible: lead.width > 650 && !!manager.snapshot
-            text: manager.snapshot ? manager.snapshot.processCount + " processes" : ""
+            text: manager.snapshot ? Lithic.tr("%1 processes").arg(manager.snapshot.processCount) : ""
             typeRole: root.engraved ? "monoSm" : "detail"
             inkRole: "fg3"
             numeric: true
@@ -84,8 +84,8 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        IconButton { glyph: "refresh"; accessibleName: "Refresh readings"; onClicked: manager.refresh() }
-        IconButton { glyph: "close"; accessibleName: "Close RyoManager"; onClicked: manager.close() }
+        IconButton { glyph: "refresh"; accessibleName: Lithic.tr("Refresh readings"); onClicked: manager.refresh() }
+        IconButton { glyph: "close"; accessibleName: Lithic.tr("Close RyoManager"); onClicked: manager.close() }
     }
     // the ruler: a tick every 8 px, every fifth one tall, drawn once per size or ink
     Canvas {

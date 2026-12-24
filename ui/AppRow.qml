@@ -25,14 +25,14 @@ Column {
         const facts = [Apps.sourceName(app.source)]
         if (app.package && app.package.toLowerCase() !== app.name.toLowerCase()) facts.push(app.package)
         if (app.version) facts.push(app.version)
-        facts.push(total ? F.bytes(total) : "Size unknown")
-        if (core) facts.push(kind === "system" || !own ? "Part of your system" : "Part of Ryoku")
-        if (app.update) facts.push("Update ready")
-        else if (!core && !own && !app.canRemove) facts.push("Managed outside RyoManager")
+        facts.push(total ? F.bytes(total) : Lithic.tr("Size unknown"))
+        if (core) facts.push(kind === "system" || !own ? Lithic.tr("Part of your system") : Lithic.tr("Part of Ryoku"))
+        if (app.update) facts.push(Lithic.tr("Update ready"))
+        else if (!core && !own && !app.canRemove) facts.push(Lithic.tr("Managed outside RyoManager"))
         const lines = [facts.join(" · ")]
         if (usage?.cache || usage?.data) {
-            lines.push([app.bytes ? "App " + F.bytes(app.bytes) : "", usage.data ? "Your data " + F.bytes(usage.data) : "",
-                usage.cache ? "Cache " + F.bytes(usage.cache) : ""].filter(Boolean).join(" · "))
+            lines.push([app.bytes ? Lithic.tr("App %1").arg(F.bytes(app.bytes)) : "", usage.data ? Lithic.tr("Your data %1").arg(F.bytes(usage.data)) : "",
+                usage.cache ? Lithic.tr("Cache %1").arg(F.bytes(usage.cache)) : ""].filter(Boolean).join(" · "))
         }
         return lines.join("\n")
     }
@@ -80,14 +80,14 @@ Column {
                     kind: "quiet"
                     small: true
                     glyph: "cleaning_services"
-                    text: "Clear cache"
-                    accessibleName: "Clear the cache of " + row.app.name
+                    text: Lithic.tr("Clear cache")
+                    accessibleName: Lithic.tr("Clear the cache of %1").arg(row.app.name)
                     onClicked: {
                         const app = row.app
                         const page = row.host
-                        manager.confirm("Clear the cache of " + app.name + "?",
-                            "Close " + app.name + " first. This deletes " + F.bytes(row.usage.cache)
-                            + ". The app downloads or rebuilds it as needed.", () => page.change(app, true))
+                        manager.confirm(Lithic.tr("Clear the cache of %1?").arg(app.name),
+                            Lithic.tr("Close %1 first. This deletes %2. The app downloads or rebuilds it as needed.")
+                                .arg(app.name).arg(F.bytes(row.usage.cache)), () => page.change(app, true))
                     }
                 }
                 Plaque {
@@ -95,8 +95,8 @@ Column {
                     kind: row.app.update ? "tonal" : "quiet"
                     small: true
                     glyph: row.app.update ? "download" : "open_in_new"
-                    text: row.app.update ? "Update" : "Manage"
-                    accessibleName: text + " " + row.app.name
+                    text: row.app.update ? Lithic.tr("Update") : Lithic.tr("Manage")
+                    accessibleName: (row.app.update ? Lithic.tr("Update %1") : Lithic.tr("Manage %1")).arg(row.app.name)
                     onClicked: {
                         if (row.app.package === "ryomanager") manager.navigate("about")
                         else manager.call("OpenSettings", [row.core ? "updates" : "ryoku-apps"])
@@ -109,8 +109,8 @@ Column {
                     kind: "quiet"
                     small: true
                     glyph: "delete"
-                    text: "Remove"
-                    accessibleName: "Remove " + row.app.name
+                    text: Lithic.tr("Remove")
+                    accessibleName: Lithic.tr("Remove %1").arg(row.app.name)
                     onClicked: row.host.askRemove(row.app)
                 }
             }

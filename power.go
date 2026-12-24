@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type PowerReport struct {
@@ -68,30 +70,30 @@ func (a *App) SetPowerProfile(expected, profile string) (PowerReport, error) {
 		return state, err
 	}
 	if state.Active != expected || !slices.Contains(state.Profiles, profile) {
-		return state, errors.New("power profiles changed. Refresh before choosing again")
+		return state, errors.New(i18n.T("power profiles changed. Refresh before choosing again"))
 	}
 	if state.Active != profile {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 		if err := exec.CommandContext(ctx, "ryoku-shell", "powerprofiles", "set", profile).Run(); err != nil {
-			return state, fmt.Errorf("the power service could not change the profile: %w", err)
+			return state, fmt.Errorf(i18n.T("the power service could not change the profile: %w"), err)
 		}
 	}
 	after, err := a.Power()
 	if err == nil && after.Active != profile {
-		err = errors.New("the power service did not confirm the new profile. Refresh to check its state")
+		err = errors.New(i18n.T("the power service did not confirm the new profile. Refresh to check its state"))
 	}
 	return after, err
 }
 
 func (a *App) SetChargeLimit(percent int) (PowerReport, error) {
 	if percent < 50 || percent > 100 {
-		return PowerReport{}, errors.New("choose a limit from 50 to 100 percent")
+		return PowerReport{}, errors.New(i18n.T("choose a limit from 50 to 100 percent"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if out, err := exec.CommandContext(ctx, "ryoku-power", "charge-limit", "set", strconv.Itoa(percent)).CombinedOutput(); err != nil {
-		return PowerReport{}, fmt.Errorf("the charge limit did not change: %.300s", cmp.Or(strings.TrimSpace(string(out)), err.Error()))
+		return PowerReport{}, fmt.Errorf(i18n.T("the charge limit did not change: %.300s"), cmp.Or(strings.TrimSpace(string(out)), err.Error()))
 	}
 	return a.Power()
 }

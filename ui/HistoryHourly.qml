@@ -70,7 +70,7 @@ Panel {
     function description() {
         const point = peaks[highlight]
         return point ? Qt.formatDateTime(new Date(point.time), "MMM d, hh:mm:ss t") + " · " + formatValue(metric, point.value)
-                     : "Choose an hour to inspect its peak."
+                     : Lithic.tr("Choose an hour to inspect its peak.")
     }
 
     onMetricChanged: if (generation) { loading = true; peaks = []; load() }
@@ -78,15 +78,15 @@ Panel {
     Timer { id: refresh; interval: 60000; onTriggered: map.load() }
     BodyText {
         muted: true
-        text: map.loading ? "Reading history…" : map.errorMessage || (!map.peaks.length
-            ? "No saved readings for " + map.label.toLowerCase() + "."
-            : "Last 30 days · Peak " + map.formatValue(map.metric, map.maximum) + " · Select a block to inspect its hour.")
+        text: map.loading ? Lithic.tr("Reading history…") : map.errorMessage || (!map.peaks.length
+            ? Lithic.tr("No saved readings for %1.").arg(map.label.toLowerCase())
+            : Lithic.tr("Last 30 days · Peak %1 · Select a block to inspect its hour.").arg(map.formatValue(map.metric, map.maximum)))
     }
     RowLayout {
         visible: !!map.peaks.length
         Layout.fillWidth: true
         BodyText { text: map.description() }
-        Action { text: "Inspect hour"; onClicked: map.choose(map.highlight) }
+        Action { text: Lithic.tr("Inspect hour"); onClicked: map.choose(map.highlight) }
     }
     // Draw the 744 time slots in one surface. No per-cell controls or animations
     // are needed, and keyboard movement skips all the empty hours.
@@ -105,7 +105,7 @@ Panel {
         implicitHeight: rowHeight * (map.dates.length + 1)
         activeFocusOnTab: true
         Accessible.role: Accessible.Slider
-        Accessible.name: "Hourly peaks for " + map.label
+        Accessible.name: Lithic.tr("Hourly peaks for %1").arg(map.label)
         Accessible.description: map.description()
         Accessible.onIncreaseAction: select(map.current + 1)
         Accessible.onDecreaseAction: select(map.current - 1)

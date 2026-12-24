@@ -34,10 +34,10 @@ Slab {
             first: true
             title: card.disk.name || card.disk.device || ""
             detail: {
-                const buses = {usb: "USB", nvme: "NVMe", image: "Disk image", "sd card": "SD card", sdio: "SD card"}
+                const buses = {usb: "USB", nvme: "NVMe", image: Lithic.tr("Disk image"), "sd card": Lithic.tr("SD card"), sdio: Lithic.tr("SD card")}
                 const d = card.disk
-                return [buses[d.bus] || d.bus, d.device, F.bytes(d.size), d.table ? d.table.toUpperCase() : "No partition table",
-                    d.readOnly ? "Read-only" : "", d.health === "good" ? "Health good" : ""].filter(Boolean).join(" · ")
+                return [buses[d.bus] || d.bus, d.device, F.bytes(d.size), d.table ? d.table.toUpperCase() : Lithic.tr("No partition table"),
+                    d.readOnly ? Lithic.tr("Read-only") : "", d.health === "good" ? Lithic.tr("Health good") : ""].filter(Boolean).join(" · ")
             }
             Grid {
                 columns: card.width < 620 ? 1 : 2
@@ -46,7 +46,7 @@ Slab {
                     kind: "quiet"
                     small: true
                     glyph: "monitoring"
-                    text: "Activity"
+                    text: Lithic.tr("Activity")
                     visible: card.disk.bus !== "image"
                     onClicked: manager.navigate("performance/disk:" + card.disk.device)
                 }
@@ -54,7 +54,7 @@ Slab {
                     kind: "tonal"
                     small: true
                     glyph: "eject"
-                    text: "Safely remove"
+                    text: Lithic.tr("Safely remove")
                     visible: !!card.disk.canEject && !card.disk.system
                     enabled: !card.busy
                     onClicked: card.drives.change("eject", card.disk, null)
@@ -63,7 +63,7 @@ Slab {
         }
         Label {
             visible: card.disk.health === "failing"
-            text: "This drive is failing. Back up your files now."
+            text: Lithic.tr("This drive is failing. Back up your files now.")
             ink: Lithic.jasper
             wrapMode: Text.Wrap
             width: parent.width
@@ -93,10 +93,10 @@ Slab {
             visible: !!card.region
             title: card.drives.regionName(current.r)
             detail: {
-                if (r.kind === "free") return F.bytes(r.size) + " available for a new volume or for the volume before it."
-                const lines = [[card.drives.filesystems[r.fs]?.label || r.fs, r.device, card.path || (card.volume ? "Not open" : ""),
-                    r.system ? "In use by Ryoku" : ""].filter(Boolean).join(" · ")]
-                if (r.used) lines.push(F.bytes(r.available) + " free · " + F.percent(100 * r.used / r.size) + " of " + F.bytes(r.size) + " used")
+                if (r.kind === "free") return Lithic.tr("%1 available for a new volume or for the volume before it.").arg(F.bytes(r.size))
+                const lines = [[card.drives.filesystems[r.fs]?.label || r.fs, r.device, card.path || (card.volume ? Lithic.tr("Not open") : ""),
+                    r.system ? Lithic.tr("In use by Ryoku") : ""].filter(Boolean).join(" · ")]
+                if (r.used) lines.push(Lithic.tr("%1 free · %2 of %3 used").arg(F.bytes(r.available)).arg(F.percent(100 * r.used / r.size)).arg(F.bytes(r.size)))
                 const reason = card.volume ? card.drives.resizeBlock(card.disk, r) : r.fixed
                 if (reason) lines.push(reason)
                 return lines.join("\n")
@@ -105,7 +105,7 @@ Slab {
                 columns: card.width < 690 ? 1 : 2
                 spacing: card.space.s2
                 Plaque {
-                    text: "New volume"
+                    text: Lithic.tr("New volume")
                     glyph: "add"
                     kind: "tonal"
                     small: true
@@ -114,7 +114,7 @@ Slab {
                     onClicked: card.drives.edit("create", card.disk, current.r)
                 }
                 Plaque {
-                    text: "Open in Files"
+                    text: Lithic.tr("Open in Files")
                     glyph: "open_in_new"
                     kind: "quiet"
                     small: true
@@ -122,7 +122,7 @@ Slab {
                     onClicked: manager.call("OpenFolder", [card.path])
                 }
                 Plaque {
-                    text: "Find large files"
+                    text: Lithic.tr("Find large files")
                     glyph: "folder_open"
                     kind: "tonal"
                     small: true
@@ -130,7 +130,7 @@ Slab {
                     onClicked: card.drives.scanRequested(card.path)
                 }
                 Plaque {
-                    text: "Open volume"
+                    text: Lithic.tr("Open volume")
                     glyph: "folder_open"
                     kind: "tonal"
                     small: true
@@ -145,48 +145,48 @@ Slab {
             id: options
             width: parent.width
             visible: card.volume || card.canFormat || (!card.disk.readOnly && !card.disk.system)
-            text: "Drive and volume options"
-            accessibleName: "Options for " + (current.title || card.disk.name || card.disk.device || "")
+            text: Lithic.tr("Drive and volume options")
+            accessibleName: Lithic.tr("Options for %1").arg(current.title || card.disk.name || card.disk.device || "")
             Flow {
                 width: parent.width
                 spacing: card.space.s2
                 Action {
-                    text: "Resize"
+                    text: Lithic.tr("Resize")
                     visible: card.volume
                     enabled: !card.busy
                     onClicked: card.drives.edit("resize", card.disk, current.r)
                 }
                 Action {
-                    text: current.r.letter ? "Change letter" : "Give it a letter"
+                    text: current.r.letter ? Lithic.tr("Change letter") : Lithic.tr("Give it a letter")
                     visible: card.writable && card.volume
                     enabled: !card.busy
                     onClicked: card.drives.edit("letter", card.disk, current.r)
                 }
                 Action {
-                    text: "Rename"
+                    text: Lithic.tr("Rename")
                     visible: card.writable && card.volume
                     enabled: !card.busy
                     onClicked: card.drives.edit("rename", card.disk, current.r)
                 }
                 Action {
-                    text: "Check for errors"
+                    text: Lithic.tr("Check for errors")
                     visible: card.writable && !!current.r.canCheck
                     enabled: !card.busy
                     onClicked: card.drives.change("check", card.disk, current.r)
                 }
                 Action {
-                    text: "Repair"
+                    text: Lithic.tr("Repair")
                     visible: card.writable && !!current.r.canCheck
                     enabled: !card.busy
                     onClicked: card.drives.edit("repair", card.disk, current.r)
                 }
                 Action {
-                    text: "Apps using it"
+                    text: Lithic.tr("Apps using it")
                     visible: !!card.path
                     onClicked: manager.navigate("files/" + card.path)
                 }
                 Action {
-                    text: "Close volume"
+                    text: Lithic.tr("Close volume")
                     visible: card.volume && !!card.path && !current.r.system
                     enabled: !card.busy
                     onClicked: card.drives.change("unmount", card.disk, current.r)
@@ -197,7 +197,7 @@ Slab {
                 width: parent.width
                 spacing: card.space.s2
                 Action {
-                    text: "Format"
+                    text: Lithic.tr("Format")
                     glyph: "hard_drive"
                     visible: card.canFormat
                     enabled: !card.busy && card.formattable
@@ -205,7 +205,7 @@ Slab {
                     onClicked: card.drives.edit("format", card.disk, current.r)
                 }
                 Action {
-                    text: "Delete volume"
+                    text: Lithic.tr("Delete volume")
                     glyph: "delete"
                     visible: card.canFormat && !!card.disk.table
                     enabled: !card.busy
@@ -213,7 +213,7 @@ Slab {
                     onClicked: card.drives.edit("delete", card.disk, current.r)
                 }
                 Action {
-                    text: "Erase drive"
+                    text: Lithic.tr("Erase drive")
                     glyph: "delete_forever"
                     visible: !card.disk.system && !card.disk.readOnly
                     enabled: !card.busy

@@ -28,11 +28,15 @@ Item {
     }
     function change(unit, action) {
         if (busy || scope !== "user") return
-        manager.confirm(action + " service?", action + " " + unit
-            + " for this account. Apps depending on it may be interrupted.", () => {
+        const words = {
+            Start: [Lithic.tr("Start service?"), Lithic.tr("Start %1 for this account. Apps depending on it may be interrupted."), Lithic.tr("%1 started.")],
+            Stop: [Lithic.tr("Stop service?"), Lithic.tr("Stop %1 for this account. Apps depending on it may be interrupted."), Lithic.tr("%1 stopped.")],
+            Restart: [Lithic.tr("Restart service?"), Lithic.tr("Restart %1 for this account. Apps depending on it may be interrupted."), Lithic.tr("%1 restarted.")]
+        }[action]
+        manager.confirm(words[0], words[1].arg(unit), () => {
                 busy = true
                 manager.call("ManageService", [unit, action.toLowerCase()], () => {
-                    manager.notify(unit + ({Start: " started.", Stop: " stopped.", Restart: " restarted."}[action] || "."))
+                    manager.notify(words[2].arg(unit))
                     refresh("user")
                 }, fail)
             })
@@ -47,8 +51,8 @@ Item {
             Layout.fillWidth: true
             spacing: LithicTokens.space.s3
             Segmented {
-                model: ["User", "System"]
-                accessibleName: "Service scope"
+                model: [Lithic.tr("User"), Lithic.tr("System")]
+                accessibleName: Lithic.tr("Service scope")
                 enabled: !page.busy
                 currentIndex: page.scope === "user" ? 0 : 1
                 onActivated: index => page.refresh(index === 0 ? "user" : "system")
@@ -57,14 +61,14 @@ Item {
                 id: filter
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                accessibleName: "Filter services"
-                placeholderText: width > 238 ? "Filter by unit or state" : "Filter services"
+                accessibleName: Lithic.tr("Filter services")
+                placeholderText: width > 238 ? Lithic.tr("Filter by unit or state") : Lithic.tr("Filter services")
                 shortcutHint: width > 315 ? "Ctrl F" : ""
                 selectByMouse: true
             }
             Action {
                 visible: page.width > 610
-                text: "Refresh"
+                text: Lithic.tr("Refresh")
                 glyph: "refresh"
                 kind: "quiet"
                 enabled: !page.busy
@@ -73,7 +77,7 @@ Item {
             IconPlaque {
                 visible: page.width <= 610
                 glyph: "refresh"
-                accessibleName: "Refresh services"
+                accessibleName: Lithic.tr("Refresh services")
                 kind: "quiet"
                 enabled: !page.busy
                 onClicked: page.refresh(page.scope)
@@ -84,10 +88,10 @@ Item {
             spacing: LithicTokens.space.s3
             TaskHeading {
                 // the title says read only at every width; in the count it was dropped below 590
-                title: page.scope === "user" ? "User services" : "System services · Read only"
+                title: page.scope === "user" ? Lithic.tr("User services") : Lithic.tr("System services · Read only")
                 count: String(page.rows.length)
             }
-            Toggle { id: failed; text: "Failed only" }
+            Toggle { id: failed; text: Lithic.tr("Failed only") }
         }
         BodyText { visible: !!page.error; color: Lithic.jasper; text: page.error }
         TaskTable {
@@ -98,7 +102,7 @@ Item {
                 anchors.fill: parent
                 model: page.rows
                 loading: page.busy
-                emptyMessage: page.busy ? "Reading services…" : "No matching services."
+                emptyMessage: page.busy ? Lithic.tr("Reading services…") : Lithic.tr("No matching services.")
                 delegate: TaskRowPlane {
                     id: row
                     required property var modelData
@@ -150,19 +154,19 @@ Item {
                             spacing: LithicTokens.space.s1
                             Item { Layout.fillWidth: true }
                             Action {
-                                text: row.running ? "Restart" : "Start"
+                                text: row.running ? Lithic.tr("Restart") : Lithic.tr("Start")
                                 kind: "quiet"
                                 glyph: row.narrow ? "" : row.running ? "restart_alt" : "play_arrow"
-                                accessibleName: text + " " + row.modelData.unit
-                                onClicked: page.change(row.modelData.unit, text)
+                                accessibleName: (row.running ? Lithic.tr("Restart %1") : Lithic.tr("Start %1")).arg(row.modelData.unit)
+                                onClicked: page.change(row.modelData.unit, row.running ? "Restart" : "Start")
                             }
                             Action {
-                                text: "Stop"
+                                text: Lithic.tr("Stop")
                                 kind: "quiet"
                                 glyph: row.narrow ? "" : "stop"
                                 visible: row.running
-                                accessibleName: text + " " + row.modelData.unit
-                                onClicked: page.change(row.modelData.unit, text)
+                                accessibleName: Lithic.tr("Stop %1").arg(row.modelData.unit)
+                                onClicked: page.change(row.modelData.unit, "Stop")
                             }
                         }
                     }

@@ -18,18 +18,18 @@ PageView {
     sectionItems: [{name: usageHeading.text, item: usageHeading}, {name: tasks.text, item: tasks}]
 
     PageHeader {
-        title: manager.page.name
+        title: Lithic.tr(manager.page.name)
         lead: overview.live ? [overview.live.system.hostname, overview.live.system.os].filter(Boolean).join("   ·   ")
-                            : "Reading system information…"
+                            : Lithic.tr("Reading system information…")
         stateLine: [overview.live?.system.cpuModel, ...(overview.live?.gpus || []).map(g => g.name)].filter(Boolean).join("   ·   ")
         facts: !overview.live ? [] : [
-            {label:"Kernel", value: overview.live.system.kernel},
-            {label:"Uptime", value: F.duration(overview.live.cpu.uptimeSeconds), lit:true},
-            {label:"Threads", value: F.number(overview.live.cpu.threads)}
+            {label:Lithic.tr("Kernel"), value: overview.live.system.kernel},
+            {label:Lithic.tr("Uptime"), value: F.duration(overview.live.cpu.uptimeSeconds), lit:true},
+            {label:Lithic.tr("Threads"), value: F.number(overview.live.cpu.threads)}
         ]
     }
 
-    SectionTitle { id: usageHeading; text: "Live usage"; index: 1; total: 2 }
+    SectionTitle { id: usageHeading; text: Lithic.tr("Live usage"); index: 1; total: 2 }
     component Meter: T.AbstractButton {
         id: meter
         required property string target
@@ -97,15 +97,15 @@ PageView {
         columnSpacing: LithicTokens.space.s3
         rowSpacing: LithicTokens.space.s3
         Meter {
-            text: "Processor"
+            text: Lithic.tr("Processor")
             glyph: "memory"
             target: "cpu"
             reading: F.percent(overview.live?.cpu.usage)
-            detail: overview.live ? overview.live.cpu.logicalCpus + " logical processors" : "—"
+            detail: overview.live ? Lithic.tr("%1 logical processors").arg(overview.live.cpu.logicalCpus) : "—"
             series: manager.samples.map(s => s.cpu.usage)
         }
         Meter {
-            text: "Memory"
+            text: Lithic.tr("Memory")
             glyph: "memory_alt"
             target: "memory"
             reading: F.percent(100 * overview.live?.memory.used / overview.live?.memory.total)
@@ -114,7 +114,7 @@ PageView {
         }
         Meter {
             visible: !!overview.gpu
-            text: "Graphics"
+            text: Lithic.tr("Graphics")
             glyph: "developer_board"
             target: "gpu:" + overview.gpu?.index
             reading: F.percent(overview.gpu?.usage)
@@ -123,7 +123,7 @@ PageView {
         }
         Meter {
             visible: !!overview.network
-            text: "Network"
+            text: Lithic.tr("Network")
             glyph: "lan"
             target: "network:" + overview.network?.name
             reading: F.rate(overview.network?.rxRate + overview.network?.txRate)
@@ -136,14 +136,14 @@ PageView {
         }
     }
 
-    SectionTitle { id: tasks; text: "Highest CPU usage"; index: 2; total: 2 }
+    SectionTitle { id: tasks; text: Lithic.tr("Highest CPU usage"); index: 2; total: 2 }
     Panel {
         spacingInside: Lithic.style.size.settingsRowGap
         HoverHandler { onHoveredChanged: overview.heldBusiest = hovered ? overview.ranked : null }
         Waiting {
             Layout.fillWidth: true
             active: !overview.busiest.length
-            text: "Reading processes…"
+            text: Lithic.tr("Reading processes…")
         }
         Repeater {
             model: overview.busiest.length
@@ -158,7 +158,7 @@ PageView {
                 focusPolicy: Qt.TabFocus
                 leftPadding: LithicTokens.space.s2
                 rightPadding: leftPadding
-                Accessible.name: (task?.name || "") + ", CPU " + F.percent(task?.cpu) + ", memory " + F.bytes(task?.memory)
+                Accessible.name: Lithic.tr("%1, CPU %2, memory %3").arg(task?.name || "").arg(F.percent(task?.cpu)).arg(F.bytes(task?.memory))
                 Keys.onReturnPressed: clicked()
                 onClicked: if (task) manager.openGroup(task.key)
                 background: TaskRowPlane {
@@ -213,9 +213,9 @@ PageView {
         BodyText {
             muted: true
             typeRole: "detail"
-            text: F.number(overview.live?.processCount) + " processes"
+            text: Lithic.tr("%1 processes").arg(F.number(overview.live?.processCount))
         }
-        Action { text: "History"; glyph: "history"; kind: "quiet"; onClicked: manager.navigate("history") }
-        Action { text: "All processes"; glyph: "arrow_forward"; onClicked: manager.navigate("processes") }
+        Action { text: Lithic.tr("History"); glyph: "history"; kind: "quiet"; onClicked: manager.navigate("history") }
+        Action { text: Lithic.tr("All processes"); glyph: "arrow_forward"; onClicked: manager.navigate("processes") }
     }
 }

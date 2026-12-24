@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 type App struct {
@@ -23,7 +25,14 @@ type App struct {
 func NewApp() *App                        { return &App{collector: NewCollector()} }
 func (a *App) AppIcon(key string) *string { return a.collector.AppIcon(key) }
 
-var errProtected = errors.New("RyoManager will not terminate this protected process")
+// Translated when it is read, not at start-up: the command line picks English first.
+var errProtected error = protected{}
+
+type protected struct{}
+
+func (protected) Error() string {
+	return i18n.T("RyoManager will not terminate this protected process")
+}
 
 func validateIdentity(pid int, start uint64) error {
 	if pid <= 1 || pid == os.Getpid() {
@@ -31,10 +40,10 @@ func validateIdentity(pid int, start uint64) error {
 	}
 	actual, ok := processStartTime(pid)
 	if !ok {
-		return errors.New("that process has exited")
+		return errors.New(i18n.T("that process has exited"))
 	}
 	if actual != start {
-		return errors.New("that process has exited; the PID now belongs to another")
+		return errors.New(i18n.T("that process has exited; the PID now belongs to another"))
 	}
 	return nil
 }
@@ -45,7 +54,7 @@ func (a *App) ProcessDetail(pid int, startTime uint64) (ProcessInfo, error) {
 	}
 	p, ok := a.collector.Process(pid, startTime)
 	if !ok {
-		return ProcessInfo{}, errors.New("that process is not in the latest snapshot")
+		return ProcessInfo{}, errors.New(i18n.T("that process is not in the latest snapshot"))
 	}
 	return processDetail(p), nil
 }
@@ -64,7 +73,7 @@ func (a *App) EndProcess(pid int, startTime uint64, force bool) error {
 func (a *App) EndGroup(key string, force bool) error {
 	members, ok := a.collector.GroupMembers(key)
 	if !ok {
-		return errors.New("that process group has exited")
+		return errors.New(i18n.T("that process group has exited"))
 	}
 	sig := syscall.SIGTERM
 	if force {
@@ -101,11 +110,11 @@ func (a *App) EndGroup(key string, force bool) error {
 	}
 	switch {
 	case ended == 0 && refused == 0:
-		return errors.New("that process group has already exited")
+		return errors.New(i18n.T("that process group has already exited"))
 	case ended == 0:
-		return fmt.Errorf("nothing in this group could be ended: %s", refusalSummary(reasons, refusals))
+		return fmt.Errorf(i18n.T("nothing in this group could be ended: %s"), refusalSummary(reasons, refusals))
 	case refused > 0:
-		return fmt.Errorf("ended %d of %d, and %s", ended, ended+refused, refusalSummary(reasons, refusals))
+		return fmt.Errorf(i18n.T("ended %d of %d, and %s"), ended, ended+refused, refusalSummary(reasons, refusals))
 	}
 	return nil
 }
@@ -114,11 +123,11 @@ func refusalSummary(reasons []string, counts map[string]int) string {
 	parts := make([]string, 0, len(reasons))
 	for i, reason := range reasons {
 		if i == 3 {
-			parts = append(parts, fmt.Sprintf("%d other reasons", len(reasons)-3))
+			parts = append(parts, i18n.Tf("%d other reasons", len(reasons)-3))
 			break
 		}
 		if n := counts[reason]; n > 1 {
-			parts = append(parts, fmt.Sprintf("%d refused: %s", n, reason))
+			parts = append(parts, i18n.Tf("%d refused: %s", n, reason))
 			continue
 		}
 		parts = append(parts, reason)
@@ -148,7 +157,7 @@ func (a *App) SetPriority(pid int, startTime uint64, nice int) error {
 	}
 	if err := syscall.Setpriority(syscall.PRIO_PROCESS, pid, nice); err != nil {
 		if errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM) {
-			return errors.New("raising priority needs root")
+			return errors.New(i18n.T("raising priority needs root"))
 		}
 		return err
 	}
@@ -169,7 +178,7 @@ func (a *App) OpenLocation(pid int, startTime uint64) error {
 		}
 	}
 	if path == "" {
-		return errors.New("this process location is not readable")
+		return errors.New(i18n.T("this process location is not readable"))
 	}
 	return openFolder(path)
 }

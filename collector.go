@@ -18,6 +18,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/aethctl/ryomanager/i18n"
 )
 
 const fallbackAccent = "#7898a5"
@@ -83,14 +85,14 @@ func (c *Collector) Snapshot() Snapshot {
 	c.lastCPU, c.lastCores, c.lastProc, c.lastDisk, c.lastNet = global, cores, procNow, diskNow, netNow
 	c.hasSample = true
 	limits := Availability{
-		"io":                   "I/O counters are readable only for your own processes",
-		"pss":                  "exact memory and counters are read for the inspected process",
-		"gpu.process":          "per-process GPU usage is unavailable when the driver does not expose engine time",
-		"network.processBytes": "Linux keeps no per-process network byte counters",
-		"connections":          "exact memory and counters are read for the inspected process",
-		"fds":                  "exact memory and counters are read for the inspected process",
-		"ctxSwitches":          "exact memory and counters are read for the inspected process",
-		"oomScore":             "exact memory and counters are read for the inspected process",
+		"io":                   i18n.T("I/O counters are readable only for your own processes"),
+		"pss":                  i18n.T("exact memory and counters are read for the inspected process"),
+		"gpu.process":          i18n.T("per-process GPU usage is unavailable when the driver does not expose engine time"),
+		"network.processBytes": i18n.T("Linux keeps no per-process network byte counters"),
+		"connections":          i18n.T("exact memory and counters are read for the inspected process"),
+		"fds":                  i18n.T("exact memory and counters are read for the inspected process"),
+		"ctxSwitches":          i18n.T("exact memory and counters are read for the inspected process"),
+		"oomScore":             i18n.T("exact memory and counters are read for the inspected process"),
 	}
 	snapshot := Snapshot{TimestampMS: now.UnixMilli(), SampleMS: sampleMS, Accent: ryokuAccent(), WindowsSource: windowsSource, SelfPID: os.Getpid(), CPU: cpu, Memory: memory, Disks: disks, Networks: networks, GPUs: gpus, Energy: energy, Thermal: thermal, ProcessCount: len(processes), Groups: groups, System: readSystemInfo(cpu), Limits: limits}
 	normalizeSnapshotCollections(&snapshot)
@@ -740,8 +742,8 @@ func groupProcesses(processes []ProcessInfo) ([]ProcessGroup, map[string]string)
 			subtitle = p.Command
 		} else if p.KernelThread {
 			key = "kernel"
-			name = "Kernel threads"
-			subtitle = "Kernel"
+			name = i18n.T("Kernel threads")
+			subtitle = i18n.T("Kernel")
 			category = "system"
 		} else {
 			key = "name:" + p.Name
@@ -1131,9 +1133,9 @@ func readDrmGPUsIn(root string) []GpuInfo {
 		var name, brand, driver string
 		switch vendor {
 		case "0x1002":
-			name, brand, driver = "AMD graphics", "amd", "amdgpu"
+			name, brand, driver = i18n.T("AMD graphics"), "amd", "amdgpu"
 		case "0x8086":
-			name, brand, driver = "Intel graphics", "intel", "i915"
+			name, brand, driver = i18n.T("Intel graphics"), "intel", "i915"
 		default:
 			continue
 		}
@@ -1155,7 +1157,7 @@ func readDrmGPUsIn(root string) []GpuInfo {
 		if busy := readString(filepath.Join(dev, "gpu_busy_percent")); busy != "" {
 			gpu.Usage = parseF64Ptr(busy)
 		} else {
-			gpu.Limits["gpuUsage"] = "this driver publishes no utilisation figure"
+			gpu.Limits["gpuUsage"] = i18n.T("this driver publishes no utilisation figure")
 		}
 
 		used := readUint(filepath.Join(dev, "mem_info_vram_used"))
@@ -1165,7 +1167,7 @@ func readDrmGPUsIn(root string) []GpuInfo {
 			gpu.MemoryTotal = u64ptrIf(total)
 			gpu.MemoryUsage = f64ptrIf(float64(used) / float64(total) * 100)
 		} else {
-			gpu.Limits["gpuMemory"] = "this card shares system memory"
+			gpu.Limits["gpuMemory"] = i18n.T("this card shares system memory")
 		}
 
 		readDrmHwmon(dev, &gpu)
@@ -1251,7 +1253,7 @@ func trimHex(s string) string {
 func readDrmHwmon(dev string, gpu *GpuInfo) {
 	dirs, _ := filepath.Glob(filepath.Join(dev, "hwmon", "hwmon*"))
 	if len(dirs) == 0 {
-		gpu.Limits["gpuTemperature"] = "this card reports no sensors"
+		gpu.Limits["gpuTemperature"] = i18n.T("this card reports no sensors")
 		return
 	}
 	h := dirs[0]
@@ -1333,7 +1335,7 @@ func readEnergyIn(root string) EnergyInfo {
 	entries, _ := filepath.Glob(filepath.Join(root, "BAT*"))
 	if len(entries) == 0 {
 		e.Source = "ac"
-		e.Limits["battery"] = "no battery reading is available"
+		e.Limits["battery"] = i18n.T("no battery reading is available")
 		return e
 	}
 	b := entries[0]
@@ -1485,7 +1487,7 @@ func readOSName() string {
 func readCPUModel() string {
 	b, e := os.ReadFile("/proc/cpuinfo")
 	if e != nil {
-		return "Unknown CPU"
+		return i18n.T("Unknown CPU")
 	}
 	for _, l := range strings.Split(string(b), "\n") {
 		if strings.HasPrefix(l, "model name") || strings.HasPrefix(l, "Hardware") {
@@ -1494,7 +1496,7 @@ func readCPUModel() string {
 			}
 		}
 	}
-	return "Unknown CPU"
+	return i18n.T("Unknown CPU")
 }
 func physicalCoreCount() int {
 	b, e := os.ReadFile("/proc/cpuinfo")

@@ -38,7 +38,7 @@ Item {
         return [c.protocol, c.local, c.remote, c.owner?.pid, c.owner?.startTime].join("|")
     }
     function listening(c) { return c.state === "Listening" || c.state === "Bound" }
-    function host(endpoint) { return endpoint.endsWith(":0") ? "Any address" : endpoint }
+    function host(endpoint) { return endpoint.endsWith(":0") ? Lithic.tr("Any address") : endpoint }
 
     function refresh() {
         if (reading || working) return
@@ -93,21 +93,21 @@ Item {
     }
     function block(address) {
         if (blocked.includes(address)) {
-            run("UnblockAddress", [address], "Unblocking…", address + " is allowed again.")
+            run("UnblockAddress", [address], Lithic.tr("Unblocking…"), Lithic.tr("%1 is allowed again.").arg(address))
             return
         }
-        manager.confirm("Block " + address + "?", "This stops traffic to and from this address for every program until restart.",
-            () => run("BlockAddress", [address], "Blocking…", address + " is blocked until restart."))
+        manager.confirm(Lithic.tr("Block %1?").arg(address), Lithic.tr("This stops traffic to and from this address for every program until restart."),
+            () => run("BlockAddress", [address], Lithic.tr("Blocking…"), Lithic.tr("%1 is blocked until restart.").arg(address)))
     }
     function cut(c) {
-        manager.confirm("Cut this connection?", "Disconnect from " + c.remote + ". The program may connect again.",
-            () => run("CutConnection", [c.protocol, c.local, c.remote], "Disconnecting…", "Connection closed."))
+        manager.confirm(Lithic.tr("Cut this connection?"), Lithic.tr("Disconnect from %1. The program may connect again.").arg(c.remote),
+            () => run("CutConnection", [c.protocol, c.local, c.remote], Lithic.tr("Disconnecting…"), Lithic.tr("Connection closed.")))
     }
     function end(c) {
         const force = level(c) === 2
-        manager.confirm((force ? "Force stop " : "End ") + c.owner.name + "?",
-            "This closes every connection held by PID " + c.owner.pid + ". Unsaved work may be lost.",
-            () => run("EndProcess", [c.owner.pid, c.owner.startTime, force], "Ending program…", c.owner.name + " was told to stop."))
+        manager.confirm((force ? Lithic.tr("Force stop %1?") : Lithic.tr("End %1?")).arg(c.owner.name),
+            Lithic.tr("This closes every connection held by PID %1. Unsaved work may be lost.").arg(c.owner.pid),
+            () => run("EndProcess", [c.owner.pid, c.owner.startTime, force], Lithic.tr("Ending program…"), Lithic.tr("%1 was told to stop.").arg(c.owner.name)))
     }
 
     Component.onCompleted: refresh()
@@ -148,19 +148,19 @@ Item {
                         Layout.fillWidth: true
                         typeRole: "row"
                         inkRole: page.alerts ? "jasper" : "fg"
-                        text: page.alerts ? page.alerts + " suspicious " + (page.alerts === 1 ? "connection" : "connections")
-                            : page.flagged ? "Connections worth reviewing" : "Nothing suspicious found"
+                        text: page.alerts ? (page.alerts === 1 ? Lithic.tr("%1 suspicious connection") : Lithic.tr("%1 suspicious connections")).arg(page.alerts)
+                            : page.flagged ? Lithic.tr("Connections worth reviewing") : Lithic.tr("Nothing suspicious found")
                     }
                     Label {
                         Layout.fillWidth: true
                         typeRole: "detail"
-                        text: page.flagged ? (page.sockets[0]?.owner?.name || "Hidden program")
-                            + " · " + (page.sockets[0]?.findings[0]?.text || "") : page.sockets.length + " connections checked"
+                        text: page.flagged ? (page.sockets[0]?.owner?.name || Lithic.tr("Hidden program"))
+                            + " · " + (page.sockets[0]?.findings[0]?.text || "") : Lithic.tr("%1 connections checked").arg(page.sockets.length)
                     }
                 }
                 Action {
                     visible: page.flagged > 0
-                    text: "Review"
+                    text: Lithic.tr("Review")
                     kind: "quiet"
                     glyph: "arrow_forward"
                     onClicked: {
@@ -178,21 +178,21 @@ Item {
                     id: filter
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    accessibleName: "Filter connections"
+                    accessibleName: Lithic.tr("Filter connections")
                     selectByMouse: true
-                    placeholderText: width < 260 ? "Filter connections" : "Program, address, port or PID"
+                    placeholderText: width < 260 ? Lithic.tr("Filter connections") : Lithic.tr("Program, address, port or PID")
                     shortcutHint: width > 355 ? "Ctrl F" : ""
                 }
                 Choice {
-                    Accessible.name: "Connection scope"
+                    Accessible.name: Lithic.tr("Connection scope")
                     Layout.preferredWidth: 188
-                    options: ["All connections", "Needs attention", "Internet", "Local network", "Open ports", "This computer"]
+                    options: [Lithic.tr("All connections"), Lithic.tr("Needs attention"), Lithic.tr("Internet"), Lithic.tr("Local network"), Lithic.tr("Open ports"), Lithic.tr("This computer")]
                     currentIndex: page.view
                     onSelected: index => page.view = index
                 }
             }
             BodyText { visible: !!page.error; text: page.error; color: Lithic.jasper }
-            TaskHeading { title: "Network activity"; count: page.rows.length + " of " + page.sockets.length }
+            TaskHeading { title: Lithic.tr("Network activity"); count: Lithic.tr("%1 of %2").arg(page.rows.length).arg(page.sockets.length) }
             TaskTable {
                 Layout.maximumHeight: Math.max(72, list.contentHeight) + inset * 2
                 Layout.preferredHeight: Math.min(page.height, Layout.maximumHeight)
@@ -201,7 +201,7 @@ Item {
                     anchors.fill: parent
                     model: page.rows.length
                     loading: !page.loaded
-                    emptyMessage: page.loaded ? "No matching connections." : "Reading connections…"
+                    emptyMessage: page.loaded ? Lithic.tr("No matching connections.") : Lithic.tr("Reading connections…")
                     delegate: QQ.AbstractButton {
                         id: row
                         required property int index
@@ -210,7 +210,7 @@ Item {
                         width: list.width - list.railWidth
                         height: 65
                         hoverEnabled: true
-                        text: item?.owner?.name || "Another account’s program"
+                        text: item?.owner?.name || Lithic.tr("Another account’s program")
                         onClicked: page.select(plane.selected ? null : item)
                         // arrows, Home and End move between rows as on Processes; open details follow
                         Keys.onPressed: event => {
@@ -254,7 +254,7 @@ Item {
                                     Layout.fillWidth: true
                                     typeRole: "detail"
                                     ink: plane.selected ? plane.titleInk : row.severity === 2 ? Lithic.jasper : row.severity ? Lithic.amber : Lithic.fg2
-                                    text: row.item?.findings[0]?.text || (row.item?.reach === "open" ? "Other devices can reach it" : row.item?.state || "")
+                                    text: row.item?.findings[0]?.text || (row.item?.reach === "open" ? Lithic.tr("Other devices can reach it") : Lithic.tr(row.item?.state || ""))
                                 }
                             }
                             ColumnLayout {
@@ -274,7 +274,7 @@ Item {
                                     horizontalAlignment: Text.AlignRight
                                     typeRole: "detail"
                                     ink: plane.detailInk
-                                    text: row.item ? row.item.protocol + " · " + (row.item.reach === "open" ? "open port" : row.item.reach) : ""
+                                    text: row.item ? row.item.protocol + " · " + (row.item.reach === "open" ? Lithic.tr("open port") : Lithic.tr(row.item.reach)) : ""
                                 }
                             }
                         }
@@ -283,7 +283,7 @@ Item {
             }
             TaskHeading {
                 visible: page.blocked.length > 0
-                title: "Blocked until restart"
+                title: Lithic.tr("Blocked until restart")
                 count: String(page.blocked.length)
             }
             TaskList {
@@ -301,7 +301,7 @@ Item {
                     first: index === 0
                     last: index === page.blocked.length - 1
                     title: modelData
-                    value: "Unblock"
+                    value: Lithic.tr("Unblock")
                     interactive: true
                     onClicked: page.block(modelData)
                 }
@@ -319,13 +319,13 @@ Item {
                 Label {
                     Layout.fillWidth: true
                     typeRole: "section"
-                    text: page.owner?.name || "Another account’s program"
+                    text: page.owner?.name || Lithic.tr("Another account’s program")
                 }
-                IconPlaque { glyph: "close"; kind: "quiet"; accessibleName: "Close details"; onClicked: page.select(null) }
+                IconPlaque { glyph: "close"; kind: "quiet"; accessibleName: Lithic.tr("Close details"); onClicked: page.select(null) }
             }
             BodyText {
                 muted: true
-                text: page.current ? (page.owner ? "PID " + page.owner.pid + " · " : "") + page.current.protocol + " · " + page.current.state : ""
+                text: page.current ? (page.owner ? "PID " + page.owner.pid + " · " : "") + page.current.protocol + " · " + Lithic.tr(page.current.state) : ""
             }
             Repeater {
                 model: page.current?.findings || []
@@ -341,25 +341,25 @@ Item {
                 enabled: !page.working
                 Action {
                     visible: page.outside && !!page.current?.protocol.startsWith("TCP")
-                    text: "Cut connection"
+                    text: Lithic.tr("Cut connection")
                     danger: true
                     onClicked: page.cut(page.current)
                 }
                 Action {
                     visible: page.outside
-                    text: page.blocked.includes(page.remote) ? "Unblock address" : "Block address"
+                    text: page.blocked.includes(page.remote) ? Lithic.tr("Unblock address") : Lithic.tr("Block address")
                     onClicked: page.block(page.remote)
                 }
                 Action {
                     visible: !!page.owner
                     enabled: !!page.owner && page.owner.pid > 1 && page.owner.pid !== manager.snapshot?.selfPid
-                    text: "End program"
+                    text: Lithic.tr("End program")
                     danger: true
                     onClicked: page.end(page.current)
                 }
                 Action {
                     visible: !!page.owner
-                    text: "Show process"
+                    text: Lithic.tr("Show process")
                     kind: "quiet"
                     glyph: "arrow_forward"
                     onClicked: manager.inspect(page.owner.pid, page.owner.startTime)
@@ -367,36 +367,36 @@ Item {
             }
             BodyText { visible: !!page.working; text: page.working }
             Panel {
-                title: "Where it goes"
+                title: Lithic.tr("Where it goes")
                 TaskFacts {
-                    facts: [["This computer", page.current?.local],
-                        ["Other side", page.current && !page.listening(page.current) ? page.host(page.current.remote) : ""],
-                        ["Run by", page.registry?.owner], ["Network", page.registry?.network],
-                        ["Country", page.registry?.country], ["Names", page.registry?.names?.join(", ")],
-                        ["Report abuse to", page.registry?.contact]]
+                    facts: [[Lithic.tr("This computer"), page.current?.local],
+                        [Lithic.tr("Other side"), page.current && !page.listening(page.current) ? page.host(page.current.remote) : ""],
+                        [Lithic.tr("Run by"), page.registry?.owner], [Lithic.tr("Network"), page.registry?.network],
+                        [Lithic.tr("Country"), page.registry?.country], [Lithic.tr("Names"), page.registry?.names?.join(", ")],
+                        [Lithic.tr("Report abuse to"), page.registry?.contact]]
                 }
                 Action {
                     id: lookup
                     visible: page.current?.reach === "internet" && !page.registry
                     enabled: !page.working
-                    text: "Find out who runs it"
-                    onClicked: page.run("LookUpAddress", [page.remote], "Asking the address registry…", "")
+                    text: Lithic.tr("Find out who runs it")
+                    onClicked: page.run("LookUpAddress", [page.remote], Lithic.tr("Asking the address registry…"), "")
                 }
-                BodyText { visible: lookup.visible; muted: true; text: "Sends only this address to the public address registry." }
+                BodyText { visible: lookup.visible; muted: true; text: Lithic.tr("Sends only this address to the public address registry.") }
             }
             Panel {
                 visible: !!page.program
-                title: "The program"
+                title: Lithic.tr("The program")
                 TaskFacts {
-                    facts: [["Program file", page.program?.exe],
-                        ["Installed by", page.program?.package || "Not from a package manager"],
-                        ["Command", page.program?.command], ["Account", page.program?.user],
-                        ["Started by", page.program?.parents?.join(" ← ")],
-                        ["Running since", page.program?.started ? F.time(page.program.started) : ""],
-                        ["File changed", page.program?.changed ? F.time(page.program.changed) : ""]]
+                    facts: [[Lithic.tr("Program file"), page.program?.exe],
+                        [Lithic.tr("Installed by"), page.program?.package || Lithic.tr("Not from a package manager")],
+                        [Lithic.tr("Command"), page.program?.command], [Lithic.tr("Account"), page.program?.user],
+                        [Lithic.tr("Started by"), page.program?.parents?.join(" ← ")],
+                        [Lithic.tr("Running since"), page.program?.started ? F.time(page.program.started) : ""],
+                        [Lithic.tr("File changed"), page.program?.changed ? F.time(page.program.changed) : ""]]
                 }
             }
-            BodyText { visible: !page.owner; muted: true; text: "This program belongs to another account or the system. Its details are hidden." }
+            BodyText { visible: !page.owner; muted: true; text: Lithic.tr("This program belongs to another account or the system. Its details are hidden.") }
         }
     }
 }

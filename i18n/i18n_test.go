@@ -23,9 +23,25 @@ func TestTheDesktopsLanguageIsUsed(t *testing.T) {
 	t.Setenv("RYOKU_LANG", "")
 	once, table = sync.Once{}, map[string]string{}
 
-	for got, want := range map[string]string{T("Open"): "Abrir", Tf("%d files", 2): "2 archivos", T("Missing"): "Missing"} {
+	for got, want := range map[string]string{T("Open"): "Abrir", Tf("%d files", 2): "2 archivos", T("Missing"): "Missing", T(" Open\n"): " Abrir\n", T(" Missing "): " Missing ", T("Finish\u0004surface"): "Finish"} {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
+	}
+}
+
+func TestTheAppsSenseOfAWordWins(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "langs.json"), []byte(`{"languages":[{"code":"es","name":"Spanish"}]}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "es.json"), []byte(`{"Play":"Reproducir","Play\u0004game":"Jugar"}`), 0o644)
+	t.Setenv("RYOKU_I18N_DIR", dir)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("RYOKU_LANG", "es")
+	kept := senses
+	senses = map[string]string{"Play": "Play\u0004game"}
+	defer func() { senses = kept }()
+	once, table = sync.Once{}, map[string]string{}
+	if got := T("Play"); got != "Jugar" {
+		t.Errorf("T(Play) = %q, want Jugar", got)
 	}
 }

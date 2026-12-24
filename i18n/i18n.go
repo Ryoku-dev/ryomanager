@@ -24,7 +24,15 @@ func T(s string) string {
 	if v := table[s]; v != "" {
 		return v
 	}
-	return s
+	// the catalog's keys are stripped: look up the words and keep the padding
+	if words := strings.TrimSpace(s); words != s {
+		if v := table[words]; v != "" {
+			return strings.Replace(s, words, v, 1)
+		}
+	}
+	// "Finish\u0004surface" names a sense; English shows the word
+	word, _, _ := strings.Cut(s, "\x04")
+	return word
 }
 
 // Tf translates a format string, then fills it.
@@ -97,6 +105,12 @@ func load() {
 		read(filepath.Join(dir, lang+".json"), &table)
 		// a hand fix or a locally made language beats the shipped file
 		read(filepath.Join(home("XDG_CONFIG_HOME", ".config"), "ryoku/i18n", lang+".json"), &table)
+		// this app's own sense of a word wins over the shared one
+		for word, sense := range senses {
+			if v := table[sense]; v != "" {
+				table[word] = v
+			}
+		}
 		return
 	}
 }

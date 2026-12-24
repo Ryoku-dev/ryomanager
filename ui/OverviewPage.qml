@@ -88,7 +88,14 @@ PageView {
                 ceiling: meter.limit
                 Layout.preferredHeight: Math.max(58, Math.min(108, overview.height * 0.105))
             }
-            Label { Layout.fillWidth: true; text: meter.detail; typeRole: "detail"; numeric: true }
+            Label {
+                Layout.fillWidth: true
+                text: meter.detail
+                typeRole: "detail"
+                numeric: true
+                // a translated processor count takes a second line; long device names stay elided
+                wrapMode: meter.target === "cpu" ? Text.Wrap : Text.NoWrap
+            }
         }
     }
     GridLayout {

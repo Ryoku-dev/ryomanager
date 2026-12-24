@@ -8,8 +8,8 @@ function N(s) { return s }
 // single sample. Only selection identities survive the next sample.
 const categories = ["apps", "background", "system"]
 // process states and energy bands as the collector spells them
-const words = [N("running"), N("sleeping"), N("waiting"), N("zombie"), N("idle"), N("dead"), N("unknown"), N("Suspended"),
-    N("very low"), N("low"), N("moderate"), N("high"), N("very high"), N("none")]
+var states = [N("running"), N("sleeping"), N("waiting"), N("zombie"), N("idle"), N("dead"), N("unknown"), N("Suspended")]
+var bands = [N("very low"), N("low"), N("moderate"), N("high"), N("very high"), N("none")]
 var columns = [
     ["status", N("Status"), 86], ["cpu", "CPU", 74], ["memory", N("Memory"), 94],
     ["disk", N("Disk"), 94], ["gpu", "GPU", 72], ["energy", N("Energy"), 94],

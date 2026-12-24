@@ -233,6 +233,9 @@ T.AbstractButton {
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
+            // the round designs' rows are tall enough for a long translated name on two lines
+            wrapMode: root._engraved ? Text.NoWrap : Text.WordWrap
+            maximumLineCount: 2
             typeRole: root._top ? "row" : !root._engraved ? (Lithic.typeStyle("label", root._s).weight > Font.Medium ? "row" : "label") : root.numeral !== "" ? "group" : root.folder ? "label" : "detail"
             ink: root._seg ? (root._on ? root._onInk : Lithic.fg)
                 : !root._engraved ? root.ink : root.selected ? root._onInk : root._lit || root.holdsSelection ? Lithic.fg : root.folder ? Lithic.fg : Lithic.fg2

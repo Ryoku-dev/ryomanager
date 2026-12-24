@@ -13,8 +13,26 @@ Item {
     property var expanded: []
     property var collapsed: []
     property var columns: Table.columns.slice(0, 7).map(c => c.key)
+    // heads under seven letters are stamped, as Heading draws them
+    Label { id: stampProbe; visible: false; typeRole: "caption"; stamp: true }
+    Label { id: headProbe; visible: false; typeRole: "caption" }
+    Label { id: cellProbe; visible: false; typeRole: "detail"; numeric: true }
+    FontMetrics { id: stampFont; font: stampProbe.font }
+    FontMetrics { id: headFont; font: headProbe.font }
+    FontMetrics { id: cellFont; font: cellProbe.font }
+    // a column grows to its translated head and words; English keeps its widths
+    function fitWidth(c) {
+        const words = c.key === "status" ? Table.states : c.key === "energy" ? Table.bands : []
+        const room = (word, metrics, pad) => Lithic.tr(word) === word ? 0
+            : Math.ceil(metrics.advanceWidth(Lithic.tr(word))) + pad
+        const head = Lithic.tr(c.label)
+        // 8 for the head's sort arrow and air; 18 for a cell's margins
+        return Math.max(c.width, room(c.label, head.length < 7 ? stampFont : headFont, head.length < 7 ? 24 : 20),
+                        ...words.map(w => room(w, cellFont, 18)))
+    }
     readonly property var shown: {
         const ordered = Table.columns.filter(c => columns.includes(c.key))
+            .map(c => ({key: c.key, label: c.label, width: fitWidth(c)}))
         // Put the two busiest counters beside the name in a narrow page. Measured without the
         // inspector, so opening it does not shuffle the columns under the pointer.
         if (page.width - 48 < 800) {
@@ -240,7 +258,7 @@ Item {
                 }
                 Choice {
                     Accessible.name: Lithic.tr("Group processes")
-                    Layout.preferredWidth: 164
+                    Layout.preferredWidth: Math.max(implicitWidth, 164)
                     options: [Lithic.tr("By type"), Lithic.tr("Groups"), Lithic.tr("All processes"), Lithic.tr("Process tree")]
                     currentIndex: page.view
                     onSelected: index => {
@@ -310,6 +328,7 @@ Item {
                 spacing: LithicTokens.space.s3
                 TaskHeading {
                     title: page.view >= 2 ? Lithic.tr("Tasks") : workspace.width < 565 ? Lithic.tr("Groups") : Lithic.tr("Process groups")
+                    brief: String(page.projection.count)
                     count: (workspace.width > 665
                         ? Lithic.tr("%1 shown  ·  %2 processes").arg(page.projection.count).arg(manager.snapshot?.processCount ?? "—") : String(page.projection.count))
                         + (workspace.width > 950 ? "  ·  " + (manager.snapshot?.windowsSource === "shell" ? Lithic.tr("Windows linked") : Lithic.tr("Window data unavailable")) : "")
@@ -317,7 +336,7 @@ Item {
                 Label { visible: workspace.width > 805; text: Lithic.tr("Sampling"); typeRole: "detail" }
                 Segmented {
                     accessibleName: Lithic.tr("Sampling interval")
-                    Layout.preferredWidth: Math.min(implicitWidth, workspace.width * 0.45)
+                    Layout.preferredWidth: Math.min(implicitWidth, workspace.width * 0.65)
                     model: [Lithic.tr("Live"), Lithic.tr("1 min"), Lithic.tr("3 min")]
                     currentIndex: Math.max(0, [1000, 60000, 180000].indexOf(manager.interval))
                     onActivated: index => manager.interval = [1000, 60000, 180000][index]

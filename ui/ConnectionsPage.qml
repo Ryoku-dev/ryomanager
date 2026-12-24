@@ -185,7 +185,7 @@ Item {
                 }
                 Choice {
                     Accessible.name: Lithic.tr("Connection scope")
-                    Layout.preferredWidth: 188
+                    Layout.preferredWidth: Math.max(implicitWidth, 188)
                     options: [Lithic.tr("All connections"), Lithic.tr("Needs attention"), Lithic.tr("Internet"), Lithic.tr("Local network"), Lithic.tr("Open ports"), Lithic.tr("This computer")]
                     currentIndex: page.view
                     onSelected: index => page.view = index
@@ -248,8 +248,10 @@ Item {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
+                                // the name keeps its room; the addresses give way down to their own width
+                                Layout.minimumWidth: Math.min(name.implicitWidth, row.width * 0.55)
                                 spacing: 3
-                                Label { Layout.fillWidth: true; typeRole: "row"; text: row.text; ink: plane.titleInk }
+                                Label { id: name; Layout.fillWidth: true; typeRole: "row"; text: row.text; ink: plane.titleInk }
                                 Label {
                                     Layout.fillWidth: true
                                     typeRole: "detail"
